@@ -119,20 +119,28 @@ async def test_parallel_context_and_retry(setup):
     assert calls[-1]["model"] == "broken"
 
 
-async def test_m5_restart_delete(setup, aiohttp_client):
+async def test_m5_model_switch_restart_delete(setup, aiohttp_client):
     client, _, calls = setup
-    sid = await send(setup, ["one"])
+    sid = await send(setup, ["qwen/qwen3-vl-8b"])
     await result(client, sid)
     await client.post("/api/chat/pin", headers=AUTH, json={"id": sid})
+    selected = "qwen/qwen3.8-27b"
+    await send(setup, [selected], sid)
+    messages = await result(client, sid)
+    assert [m["target"]["model"] for m in messages if m["role"] == "assistant"] == [
+        "qwen/qwen3-vl-8b",
+        selected,
+    ]
     cfg = client.app[BRIDGE_KEY].cfg
     await client.close()
     other = await aiohttp_client(create_app(cfg, {}, None, None))
     r = await other.post("/api/text", headers=AUTH, json={"mode": "codex", "text": "m5 next"})
     job = other.app[BRIDGE_KEY].jobs[(await r.json())["job"]]
     await job.task
-    assert job.reply == "from one" and job.session == sid
+    assert job.reply == "from " + selected and job.session == sid
+    assert calls[-1]["model"] == selected
     assert calls[-1]["messages"][-1]["content"] == "next"
-    assert len(await result(other, sid)) == 4
+    assert len(await result(other, sid)) == 6
     await other.post("/api/chat/delete", headers=AUTH, json={"id": sid})
     assert (await other.get("/api/chat?id=" + sid, headers=AUTH)).status == 404
 

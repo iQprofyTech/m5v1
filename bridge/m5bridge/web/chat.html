@@ -397,6 +397,17 @@
       .card .line {
         margin-bottom: 10px;
       }
+      .model-picker {
+        cursor: pointer;
+        color: var(--blue);
+        padding-inline: 8px;
+        font: 13px var(--mono);
+        text-overflow: ellipsis;
+      }
+      #nextModel {
+        display: block;
+        margin: 0 0 12px;
+      }
       .card textarea {
         margin-top: 10px;
         font-size: 13px;
@@ -639,6 +650,7 @@
       </div>
       <div>
         <div id="targets"></div>
+        <small id="nextModel" class="muted">Выбор применяется при следующей отправке.</small>
         <button id="add" class="border wide blue" data-icon="plus">Добавить модель</button>
       </div>
       <div class="muted" id="privacy"></div>
@@ -803,7 +815,15 @@
       $('menu').onclick = () => drawer('left');
       $('models').onclick = $('summary').onclick = () => {
         drawer('right');
-        $('targets').querySelector('input')?.focus();
+        const field = $('targets').querySelector('.model-picker, input');
+        field?.focus();
+        if (field?.showPicker && field.tagName === 'SELECT') {
+          try {
+            field.showPicker();
+          } catch {
+            // Some embedded browsers only support clicks on the select itself.
+          }
+        }
       };
       $('veil').onclick = () => drawer();
       document.querySelectorAll('.close').forEach((b) => (b.onclick = () => drawer()));
@@ -847,9 +867,15 @@
         select.replaceChildren(...state.providers.map((p) => new Option(p.name, p.id)));
         select.value = pid;
       }
-      function target(pid) {
+      function target(pid, index) {
         const p = provider(pid);
-        return { provider: pid, url: p.url, model: p.models[0] || '', role: '' };
+        const model =
+          index === undefined
+            ? p.models[0]
+            : p.models.find(
+                (m) => !targets.some((t, i) => i !== index && t.provider === pid && t.model === m),
+              );
+        return { provider: pid, url: p.url, model: model || '', role: '' };
       }
       function describe() {
         $('summary').replaceChildren(
@@ -876,7 +902,7 @@
           options(selector, p.id);
           selector.ariaLabel = 'Сервис ' + (i + 1);
           selector.onchange = () => {
-            targets[i] = { ...target(selector.value), role: t.role };
+            targets[i] = { ...target(selector.value, i), role: t.role };
             drawTargets();
           };
           head.append(el('span', 'num', '0' + (i + 1)), selector);
@@ -890,17 +916,26 @@
           const input = el('input');
           input.placeholder = p.id === 'orca' ? 'orca_session_id:…' : 'Имя модели';
           input.value = t.model;
-          input.setAttribute('list', 'list' + i);
-          input.ariaLabel = 'Модель ' + (i + 1);
+          input.ariaLabel = 'Имя модели ' + (i + 1);
           input.autocomplete = 'off';
           input.oninput = () => {
             t.model = input.value;
             describe();
           };
           input.onfocus = () => input.select();
-          const list = el('datalist');
-          list.id = 'list' + i;
-          list.append(...p.models.map((m) => new Option(m, m)));
+          const picker = el('select', 'model-picker grow');
+          picker.ariaLabel = 'Модель ' + (i + 1);
+          picker.append(...p.models.map((m) => new Option(m, m)), new Option('Ввести вручную…', ''));
+          picker.value = p.models.includes(t.model) ? t.model : '';
+          picker.title = picker.value || 'Ввести вручную';
+          input.hidden = !!picker.value;
+          picker.onchange = () => {
+            input.hidden = !!picker.value;
+            if (picker.value) input.value = t.model = picker.value;
+            else input.focus();
+            picker.title = picker.value || 'Ввести вручную';
+            describe();
+          };
           const role = el('textarea');
           role.placeholder = 'Роль или часть задачи';
           role.rows = 2;
@@ -916,7 +951,7 @@
           link.title = 'Подключение и список моделей';
           const line = el('div', 'line');
           line.append(
-            input,
+            p.models.length ? picker : input,
             btn(
               'refresh',
               'Найти модели',
@@ -926,8 +961,7 @@
                 try {
                   state = await api('/discover', { provider: p.id });
                   if (targets[i] === t) {
-                    const models = provider(p.id).models;
-                    if (!models.includes(t.model)) t.model = models[0];
+                    if (!t.model) t.model = target(p.id, i).model;
                     t.url = provider(p.id).url;
                     drawTargets();
                     notify('Доступно моделей или чатов · ' + provider(p.id).models.length);
@@ -938,7 +972,9 @@
               }),
             ),
           );
-          root.append(head, line, list, role, link);
+          root.append(head, line);
+          if (p.models.length) root.append(input);
+          root.append(role, link);
           $('targets').append(root);
         });
         $('add').disabled = targets.length >= 4;
@@ -946,7 +982,10 @@
       }
       $('add').onclick = () => {
         targets.push(
-          target(state.providers.find((p) => !targets.some((t) => t.provider === p.id))?.id || 'lm'),
+          target(
+            state.providers.find((p) => !targets.some((t) => t.provider === p.id))?.id || 'lm',
+            targets.length,
+          ),
         );
         drawTargets();
       };
@@ -994,14 +1033,8 @@
           if (find) state = await api('/discover', { provider: pid });
           const p = provider(pid);
           const old = targets[editIndex];
-          targets[editIndex] = { ...target(pid), role: old?.role || '' };
-          if (
-            old?.provider === pid &&
-            old.url === p.url &&
-            old.model &&
-            (!find || p.models.includes(old.model))
-          )
-            targets[editIndex].model = old.model;
+          targets[editIndex] = { ...target(pid, editIndex), role: old?.role || '' };
+          if (old?.provider === pid && old.url === p.url && old.model) targets[editIndex].model = old.model;
           drawTargets();
           status.textContent = find
             ? 'Доступно · ' + p.models.length + '  ·  ' + p.models.slice(0, 4).join(', ')
@@ -1066,10 +1099,10 @@
         });
         root.append(body);
         for (const f of m.files) root.append(el('div', 'chip', f.name + (f.shortened ? ' · сокращено' : '')));
-        if (m.state === 'running') root.append(el('small', 'mint', m.text ? '▍' : 'Формирует ответ…'));
+        if (m.state === 'running') root.append(el('small', 'mint elapsed'));
         if (m.state === 'cancelled') root.append(el('small', 'muted', 'Остановлено'));
         if (m.state === 'error') {
-          const retry = el('button', 'blue', 'Повторить запрос');
+          const retry = el('button', 'blue cut', 'Повторить с ' + m.target.model);
           retry.onclick = action(async () => {
             await send(m.id);
           });
@@ -1091,6 +1124,12 @@
           if (!prev) root.append(message(m));
           else if (prev.dataset.key !== m.id + '-' + m.state + '-' + m.text.length)
             prev.replaceWith(message(m));
+          if (m.state === 'running') {
+            const seconds = Math.max(0, Math.floor(Date.now() / 1000 - m.time));
+            const elapsed = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+            root.children[i].querySelector('.elapsed').textContent =
+              (m.text ? 'Ответ поступает · ' : 'Ждём ответа · ') + elapsed;
+          }
         });
         busy(chat.active);
         if (follow) stream.scrollTop = stream.scrollHeight;
@@ -1271,7 +1310,7 @@
             drawFiles();
             resize();
           }
-          await openChat(res.id, true);
+          await openChat(res.id, !retry);
         } catch (e) {
           throw e;
         } finally {
