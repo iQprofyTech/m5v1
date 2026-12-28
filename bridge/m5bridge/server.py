@@ -32,6 +32,7 @@ import asyncio
 import hmac
 import ipaddress
 import itertools
+import json
 import logging
 import os
 import secrets
@@ -46,6 +47,7 @@ from aiohttp import web
 from . import __version__
 from .agent import AgentCancelled, AgentError, describe_tool
 from .config import Config
+from .inbox import Inbox
 from . import pc
 
 log = logging.getLogger(__name__)
@@ -56,6 +58,7 @@ AGENT_MODES = ("claude", "codex")
 CONFIRM_TIMEOUT = 120
 APPROVAL_TIMEOUT = 180
 STEPS_SENT = 8  # the device only shows the latest few actions
+FINISHED = {"done", "cancelled", "error"}
 
 
 @dataclass
@@ -69,10 +72,14 @@ class Job:
     session: str = ""
     steps: list[str] = field(default_factory=list)  # agent tool calls, e.g. "Bash: git status"
     created: float = field(default_factory=time.time)
+    finished: float | None = None
+    source: str = ""
     task: asyncio.Task | None = None
     confirmed: asyncio.Event = field(default_factory=asyncio.Event)
     approval: str = ""  # tool call waiting for the device's answer, e.g. "Gmail: list_drafts"
     approval_answer: asyncio.Future | None = None
+    approval_id: int = 0
+    approval_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
 
     def to_json(self) -> dict:
         return {
@@ -89,29 +96,62 @@ class Job:
             "created": round(self.created, 3),
         }
 
+    def dashboard_json(self) -> dict:
+        return dict(self.to_json(), steps=self.steps[-30:], finished=self.finished,
+                    source=self.source, approval_id=self.approval_id)
+
 
 class Bridge:
     def __init__(self, cfg: Config, agents, transcriber, desktop, chat=None):
         self.cfg = cfg
         # {"claude": ClaudeAgent, "codex": CodexAgent}; a single agent means Claude only.
         self.agents = agents if isinstance(agents, dict) else {"claude": agents}
-        self.agent = self.agents.get("claude") or next(iter(self.agents.values()))
+        self.agent = self.agents.get("claude") or next(iter(self.agents.values()), None)
+        self.inbox = Inbox(cfg)
         self.chat = chat
         self.transcriber = transcriber
         self.desktop = desktop
         self.jobs: dict[str, Job] = {}
+        self.queues = {mode: asyncio.Lock() for mode in self.agents}
+        self.history_path: Path | None = None
         self._ids = itertools.count(1)
         self.agent_job: Job | None = None  # the job whose agent run is in progress
         self.always_allowed: set[str] = set()  # "A" on the device; until the bridge restarts
         self.last_seen: dict = {}  # the device's latest request, for the dashboard
         self.ping_ok: dict = {}    # {"ip", "t"}: the device last answered a ping (it is quiet while idle)
 
+    def load_history(self, path: Path) -> None:
+        self.history_path = path
+        try:
+            for row in json.loads(path.read_text(encoding="utf-8"))[-50:]:
+                if row["state"] in FINISHED:
+                    row.pop("step_count", None)
+                    job = Job(**row)
+                    self.jobs[job.id] = job
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, TypeError, KeyError):
+            log.warning("Cannot read job history", exc_info=True)
+
+    def _finished(self, job: Job) -> None:
+        job.finished = time.time()
+        history = [j for j in self.jobs.values() if j.state in FINISHED]
+        for old in history[:-50]:
+            self.jobs.pop(old.id, None)
+        if self.history_path:
+            try:
+                self.history_path.parent.mkdir(exist_ok=True, parents=True)
+                tmp = self.history_path.with_suffix(".tmp")
+                tmp.write_text(json.dumps([j.dashboard_json() for j in history[-50:]],
+                                          ensure_ascii=False), encoding="utf-8")
+                tmp.replace(self.history_path)
+            except OSError:
+                log.exception("Cannot save job history")
+
     def _new_job(self, mode: str) -> Job:
         mode = "claude" if mode == "agent" else mode
-        job = Job(id=f"{int(time.time()) % 100000}-{next(self._ids)}", mode=mode)
+        job = Job(id=f"{int(time.time())}-{next(self._ids)}", mode=mode)
         self.jobs[job.id] = job
-        for old in sorted(self.jobs.values(), key=lambda j: j.created)[:-50]:
-            self.jobs.pop(old.id, None)
         return job
 
     def _clip(self, text: str) -> str:
@@ -141,7 +181,16 @@ class Bridge:
                 job.transcript = text
 
             job.state = "running"
-            if job.mode == "type":
+            if (job.mode in ("codex", "claude") and job.source != "panel"
+                    and text.lower().startswith("m5 ")):
+                job.source = "m5chat"
+                try:
+                    job.session, reply = await self.inbox.device(text[3:].strip())
+                    job.reply = self._clip(reply)
+                except (ValueError, web.HTTPException) as exc:
+                    job.state, job.error = "error", getattr(exc, "text", None) or str(exc)
+                    return
+            elif job.mode == "type":
                 await asyncio.to_thread(pc.type_text, text)
                 job.reply = "Напечатано на ПК"
             elif job.mode == "window":
@@ -173,13 +222,16 @@ class Bridge:
                 agent = self.agents.get(job.mode)
                 if agent is None:
                     raise AgentError(f"{job.mode}: агент не найден на ПК")
-                if job.mode == "claude":
-                    self.agent_job = job  # permission prompts come from Claude Code only
-                try:
-                    result = await agent.run(text, new_session=new, on_step=job.steps.append)
-                finally:
-                    if self.agent_job is job:
-                        self.agent_job = None
+                job.state = "queued"
+                async with self.queues[job.mode]:
+                    job.state = "running"
+                    if job.mode == "claude":
+                        self.agent_job = job
+                    try:
+                        result = await agent.run(text, new_session=new, on_step=job.steps.append)
+                    finally:
+                        if self.agent_job is job:
+                            self.agent_job = None
                 if job.state == "cancelled":  # cancelled while the agent was finishing
                     return
                 job.session = result.session_id
@@ -212,6 +264,7 @@ class Bridge:
 
     def _start(self, job: Job, **kwargs) -> None:
         job.task = asyncio.create_task(self._process(job, **kwargs))
+        job.task.add_done_callback(lambda _: self._finished(job))
 
     # --- handlers ---------------------------------------------------------
 
@@ -221,18 +274,22 @@ class Bridge:
 
     async def activity(self, request: web.Request) -> web.Response:
         """Everything the dashboard draws: the device, the agents and the latest jobs with their steps."""
-        jobs = sorted(self.jobs.values(), key=lambda j: j.created, reverse=True)[:15]
+        jobs = sorted(self.jobs.values(), key=lambda j: j.created, reverse=True)
         return web.json_response(
             {
                 "now": time.time(),
+                "chat_active": len(self.inbox.tasks),
                 "name": self.cfg.name,
                 "version": __version__,
                 "pid": os.getpid(),
+                "port": self.cfg.port,
                 "control_port": self.cfg.control_port,
                 "device": self.device_state(),
-                "agents": {name: {"busy": a.busy, "session": a.current or ""} for name, a in self.agents.items()},
+                "agents": {name: {"busy": a.busy, "session": a.current or "", "pid": getattr(a, "pid", None),
+                                  "access": self.cfg.codex_sandbox if name == "codex" else self.cfg.permission_mode}
+                           for name, a in self.agents.items()},
                 "window": self.chat.title if self.chat and self.chat.hwnd else "",
-                "jobs": [dict(j.to_json(), steps=j.steps[-30:]) for j in jobs],
+                "jobs": [j.dashboard_json() for j in jobs],
             }
         )
 
@@ -265,7 +322,7 @@ class Bridge:
                 "name": self.cfg.name,
                 "version": __version__,
                 "busy": any(a.busy for a in self.agents.values()),
-                "session": self.agent.current or "",
+                "session": (self.agent.current or "") if self.agent else "",
                 "agents": list(self.agents),
                 "window": self.chat.title if self.chat and self.chat.hwnd else "",
             }
@@ -297,6 +354,7 @@ class Bridge:
         self._save_last_clip(pcm, rate)
 
         job = self._new_job(mode)
+        job.source = "voice"
         self._start(job, pcm=pcm, rate=rate, text="", new=request.query.get("new") == "1")
         return web.json_response({"job": job.id})
 
@@ -310,6 +368,7 @@ class Bridge:
         if not text or mode not in MODES:
             raise web.HTTPBadRequest(text="text and mode required")
         job = self._new_job(mode)
+        job.source = "panel" if request.headers.get("X-M5-Dashboard") else "text"
         self._start(job, pcm=None, rate=0, text=text[:4000], new=bool(data.get("new")))
         return web.json_response({"job": job.id})
 
@@ -333,7 +392,8 @@ class Bridge:
         job = self._job(request)
         if job.state in ("queued", "transcribing", "confirm", "running", "approve"):
             self._answer(job, False)
-            if job.mode in AGENT_MODES and job.state in ("running", "approve") and job.mode in self.agents:
+            if (job.source != "m5chat" and job.mode in self.agents and job.state in ("running", "approve")
+                    and not (job.mode == "claude" and self.cfg.agent_backend == "desktop")):
                 await self.agents[job.mode].cancel()
             elif job.task:
                 job.task.cancel()
@@ -347,12 +407,13 @@ class Bridge:
 
     async def approve(self, request: web.Request) -> web.Response:
         job = self._job(request)
-        if job.state != "approve":
-            raise web.HTTPConflict(text=f"job is {job.state}")
         try:
             data = await request.json()
         except ValueError:
             data = {}
+        if (job.state != "approve" or not job.approval_answer or job.approval_answer.done()
+                or data.get("approval_id", job.approval_id) != job.approval_id):
+            raise web.HTTPConflict(text="Запрос разрешения уже изменился")
         allow = bool(data.get("allow"))
         if allow and data.get("always") and job.approval:
             self.always_allowed.add(job.approval)
@@ -378,11 +439,14 @@ class Bridge:
         if tool in self.always_allowed:
             self._audit(f"  ? {tool} -> allowed (always)")
             return web.json_response({"allow": True})
-        # One question at a time: a parallel tool call waits for the first answer.
-        while job.approval_answer is not None and not job.approval_answer.done():
-            await asyncio.shield(job.approval_answer)
+        # Serialize prompts through cleanup so an earlier answer cannot clear the next one.
+        async with job.approval_lock:
+            return await self._ask_permission(job, tool)
+
+    async def _ask_permission(self, job: Job, tool: str) -> web.Response:
         if job.state not in ("running", "approve"):
             return web.json_response({"allow": False})
+        job.approval_id += 1
         job.approval_answer = asyncio.get_running_loop().create_future()
         job.approval, job.state = tool, "approve"
         try:
@@ -414,6 +478,9 @@ class Bridge:
             data = await request.json()
         except ValueError:
             raise web.HTTPBadRequest(text="bad json")
+        if agent.busy or any(j.mode in self.agents and self.agents[j.mode] is agent
+                             and j.state not in FINISHED for j in self.jobs.values()):
+            raise web.HTTPConflict(text="Агент занят")
         if data.get("new"):
             agent.new_session()
         else:
@@ -528,7 +595,7 @@ def _is_loopback(addr: str | None) -> bool:
         return False
 
 
-PUBLIC_PATHS = ("/", "/ui")  # the dashboard page itself holds no data or secrets
+PUBLIC_PATHS = ("/", "/ui", "/chat")  # static pages hold no data or secrets
 
 
 def _auth_middleware(token: str, internal_secret: str, bridge=None):
@@ -551,7 +618,10 @@ def _auth_middleware(token: str, internal_secret: str, bridge=None):
         if not hmac.compare_digest(got, expected):
             log.warning("rejected request from %s to %s", request.remote, request.path)
             raise web.HTTPUnauthorized(text="bad token")
-        if bridge is not None and request.path != "/api/activity":
+        if request.path.startswith("/api/chat") and not _is_loopback(request.remote):
+            raise web.HTTPForbidden(text="Откройте чат на компьютере с мостом через localhost")
+        if (bridge is not None and request.path != "/api/activity" and not _is_loopback(request.remote)
+                and not request.headers.get("X-M5-Dashboard")):
             bridge.last_seen = {"t": time.time(), "ip": request.remote or "", "path": request.path}
         return await handler(request)
 
@@ -567,11 +637,13 @@ def create_app(cfg: Config, agents, transcriber, desktop, chat=None) -> web.Appl
     bridge = Bridge(cfg, agents, transcriber, desktop, chat)
     internal_secret = secrets.token_urlsafe(24)
     host = "127.0.0.1" if cfg.host in ("", "0.0.0.0", "::") else cfg.host
-    bridge.agent.approval = (f"http://{host}:{cfg.port}/internal/permission", internal_secret)
+    if bridge.agent:
+        bridge.agent.approval = (f"http://{host}:{cfg.port}/internal/permission", internal_secret)
     app = web.Application(
         middlewares=[_auth_middleware(cfg.token, internal_secret, bridge)], client_max_size=4 * 1024 * 1024
     )
     app[BRIDGE_KEY] = bridge
+    bridge.inbox.install(app)
     app[INTERNAL_SECRET_KEY] = internal_secret
 
     async def start_watch(app):

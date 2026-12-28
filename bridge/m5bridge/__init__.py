@@ -1,3 +1,3 @@
-"""M5 Cardputer -> Claude bridge."""
+"""M5 Bridge for Cardputer, desktop agents and model chat."""
 
-__version__ = "0.5.0"
+__version__ = "0.6.0"

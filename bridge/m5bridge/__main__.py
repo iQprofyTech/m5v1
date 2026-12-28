@@ -16,7 +16,7 @@ from .pc import WindowChat
 from .config import DEFAULT_CONFIG_PATH, load
 from .desktop import DesktopTyper
 from .discovery import start_discovery
-from .server import create_app
+from .server import BRIDGE_KEY, create_app
 from .stt import Transcriber
 
 log = logging.getLogger("m5bridge")
@@ -35,13 +35,17 @@ def lan_addresses() -> list[str]:
 async def main_async(args) -> None:
     cfg = load(Path(args.config))
     transcriber = Transcriber(cfg)
-    agent = ClaudeAgent(cfg)
-    agents = {"claude": agent}
+    agents = {}
+    try:
+        agents["claude"] = ClaudeAgent(cfg)
+    except AgentError as exc:
+        log.warning("claude disabled: %s", exc)
     try:
         agents["codex"] = CodexAgent(cfg)
     except AgentError as exc:
         log.warning("codex agent disabled: %s", exc)
     app = create_app(cfg, agents, transcriber, DesktopTyper(cfg), WindowChat(cfg))
+    app[BRIDGE_KEY].load_history(cfg.state_path.parent / "logs" / "jobs.json")
 
     if not args.no_preload:
         log.info("loading speech model (first run downloads it)...")
@@ -55,7 +59,8 @@ async def main_async(args) -> None:
     log.info("m5bridge %s on http://%s:%d  (discovery udp/%d)", __version__, cfg.host, cfg.port, cfg.discovery_port)
     for addr in lan_addresses():
         log.info("  LAN: http://%s:%d", addr, cfg.port)
-    log.info("claude: %s  workdir: %s  permission_mode: %s", agent.bin, cfg.workdir, cfg.permission_mode)
+    if "claude" in agents:
+        log.info("claude: %s  workdir: %s  permission_mode: %s", agents["claude"].bin, cfg.workdir, cfg.permission_mode)
     if "codex" in agents:
         log.info("codex: %s  sandbox: %s", agents["codex"].bin, cfg.codex_sandbox)
     log.info("config: %s", Path(args.config).resolve())

@@ -5,7 +5,7 @@ import pytest
 
 from m5bridge.agent import AgentResult
 from m5bridge.config import Config
-from m5bridge.server import create_app
+from m5bridge.server import BRIDGE_KEY, create_app
 from m5bridge.stt import pcm16_to_float
 
 TOKEN = "test-token-0123456789"
@@ -52,8 +52,10 @@ class FakeDesktop:
 
 
 @pytest.fixture
-def parts():
-    return Config(token=TOKEN, confirm_voice=False), FakeAgent(), FakeTranscriber(), FakeDesktop()
+def parts(tmp_path):
+    # Voice requests write logs/last_voice.wav next to the state file.
+    cfg = Config(token=TOKEN, confirm_voice=False, state_path=tmp_path / "state.json")
+    return cfg, FakeAgent(), FakeTranscriber(), FakeDesktop()
 
 
 @pytest.fixture
@@ -210,5 +212,43 @@ async def test_activity_shows_jobs_and_device(client):
     data = await (await client.get("/api/activity")).json()
     assert data["jobs"][0]["transcript"] == "привет"
     assert data["jobs"][0]["steps"] == ["Bash: echo hi"]
-    assert data["device"]["path"].startswith("/api/")
+    assert data["device"] == {}  # local tests and the dashboard are not a Cardputer
     assert "claude" in data["agents"]
+
+
+async def test_dashboard_queue_and_history(client, parts, tmp_path):
+    bridge = client.app[BRIDGE_KEY]
+    path = tmp_path / "jobs.json"
+    bridge.load_history(path)
+    release = asyncio.Event()
+    agent = parts[1]
+    agent.pid = 503
+    run = agent.run
+
+    async def blocked(*args, **kwargs):
+        await release.wait()
+        return await run(*args, **kwargs)
+
+    agent.run = blocked
+    headers = {**AUTH, "X-M5-Dashboard": "1"}
+    async def submit(text):
+        response = await client.post("/api/text", json={"text": text}, headers=headers)
+        return (await response.json())["job"]
+
+    first = await submit("один")
+    await wait_state(client, first, "running")
+    second = await submit("два")
+    await wait_state(client, second, "queued")
+    data = await (await client.get("/api/activity")).json()
+    assert data["agents"]["claude"]["pid"] == 503
+    assert data["jobs"][0]["source"] == "panel"
+    assert (await client.post("/api/sessions/select", json={"new": True}, headers=headers)).status == 409
+    assert (await client.post(f"/api/jobs/{second}/cancel")).status == 401
+    assert (await client.post(f"/api/jobs/{second}/cancel", headers=headers)).status == 200
+    release.set()
+    assert (await wait_job(client, first))["state"] == "done"
+    assert agent.prompts == [("один", False)]
+    restored = create_app(*parts)[BRIDGE_KEY]
+    restored.load_history(path)
+    assert restored.jobs[second].state == "cancelled"
+    assert restored.jobs[first].finished >= restored.jobs[first].created

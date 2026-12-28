@@ -10,10 +10,13 @@ bridge/state.json
 bridge/state_codex.json
 bridge/window.json
 bridge/logs/
+bridge/chat-data/
+.env
 
 # PlatformIO
 firmware/.pio/
 firmware/.vscode/
+firmware/downloads/
 
 # Flash backups (device-specific, large)
 backups/

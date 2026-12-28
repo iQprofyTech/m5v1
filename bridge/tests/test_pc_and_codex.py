@@ -110,6 +110,31 @@ def test_vk_names():
         pc._vk("щ")
 
 
+async def test_codex_rediscovers_removed_executable(tmp_path, monkeypatch):
+    old = tmp_path / "old.exe"
+    new = tmp_path / "new.exe"
+    new.touch()
+    paths = iter([str(old), str(new)])
+    monkeypatch.setattr("m5bridge.agent.find_codex", lambda explicit="": next(paths))
+    agent = CodexAgent(Config(state_path=tmp_path / "state.json"))
+    cmd = await agent._prepare_command("abcd1234")
+    assert cmd[:3] == [str(new), "exec", "resume"]
+    assert cmd[-2:] == ["abcd1234", "-"]
+    assert (await agent._prepare_command(None))[0] == str(new)
+
+
+async def test_codex_preserves_explicit_executable(tmp_path):
+    cfg = Config(state_path=tmp_path / "state.json", codex_bin="custom-codex")
+    assert (await CodexAgent(cfg)._prepare_command(None))[0] == "custom-codex"
+
+
+def test_codex_top_level_error():
+    agent = CodexAgent.__new__(CodexAgent)
+    ctx = {}
+    agent._on_event({"type": "error", "message": "connection failed"}, ctx)
+    assert agent._parse(ctx, b"", 1).text == "connection failed"
+
+
 def test_codex_events():
     agent = CodexAgent.__new__(CodexAgent)
     ctx: dict = {}

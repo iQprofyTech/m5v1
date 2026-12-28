@@ -66,6 +66,10 @@ async def test_device_allows_tool(setup):
     job = await wait_state(client, job_id, "approve")
     assert job["approval"] == "Gmail: list_drafts"
 
+    stale = await client.post(f"/api/jobs/{job_id}/approve",
+                              json={"allow": True, "approval_id": 0}, headers=AUTH)
+    assert stale.status == 409
+    assert not pending.done()
     resp = await client.post(f"/api/jobs/{job_id}/approve", json={"allow": True}, headers=AUTH)
     assert resp.status == 200
     assert (await (await pending).json()) == {"allow": True}

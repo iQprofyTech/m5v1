@@ -196,6 +196,7 @@ class BaseAgent:
         self.sessions: dict[str, SessionInfo] = {}
         self.current: str | None = None
         self._proc: asyncio.subprocess.Process | None = None
+        self._cancel_requested = False
         self._lock = asyncio.Lock()
         self._load_state()
 
@@ -236,6 +237,11 @@ class BaseAgent:
     def busy(self) -> bool:
         return self._lock.locked()
 
+    @property
+    def pid(self) -> int | None:
+        proc = self._proc
+        return proc.pid if proc and proc.returncode is None else None
+
     # --- audit log --------------------------------------------------------
 
     def audit(self, text: str) -> None:
@@ -256,6 +262,9 @@ class BaseAgent:
     def _command(self, resume: str | None) -> list[str]:
         raise NotImplementedError
 
+    async def _prepare_command(self, resume: str | None) -> list[str]:
+        return self._command(resume)
+
     def _prompt(self, prompt: str, resume: str | None) -> str:
         return prompt
 
@@ -273,6 +282,7 @@ class BaseAgent:
         if not prompt:
             raise AgentError("empty prompt")
         async with self._lock:
+            self._cancel_requested = False
             if new_session:
                 self.current = None
             resume = self.current
@@ -280,8 +290,11 @@ class BaseAgent:
                 raise AgentError("bad session id")
             self._audit(f"> [{self.name} {(resume or 'new')[:8]}] {prompt}")
             # The prompt goes through stdin so it can never be parsed as a CLI flag.
+            cmd = await self._prepare_command(resume)
+            if self._cancel_requested:
+                raise AgentCancelled("cancelled")
             self._proc = await asyncio.create_subprocess_exec(
-                *self._command(resume),
+                *cmd,
                 cwd=self.cfg.workdir,
                 env=agent_env(self.cfg.proxy),
                 stdin=asyncio.subprocess.PIPE,
@@ -290,12 +303,18 @@ class BaseAgent:
                 limit=16 * 1024 * 1024,  # tool results (file contents) arrive as single long lines
             )
             proc = self._proc
-            proc.stdin.write(self._prompt(prompt, resume).encode("utf-8"))
-            await proc.stdin.drain()
-            proc.stdin.close()
             stderr_task = asyncio.create_task(proc.stderr.read())
             ctx: dict = {}
             try:
+                if self._cancel_requested:
+                    await self.cancel()
+                else:
+                    proc.stdin.write(self._prompt(prompt, resume).encode("utf-8"))
+                    try:
+                        await proc.stdin.drain()
+                    except (BrokenPipeError, ConnectionResetError):
+                        pass  # collect the CLI's exit status and diagnostic below
+                proc.stdin.close()
                 async with asyncio.timeout(self.cfg.agent_timeout):
                     while line := await proc.stdout.readline():
                         try:
@@ -318,7 +337,7 @@ class BaseAgent:
                 self._proc = None
             err = await stderr_task
 
-            if getattr(proc, "_m5_cancelled", False):
+            if self._cancel_requested:
                 self._audit("  ! cancelled")
                 raise AgentCancelled("cancelled")
             result = self._parse(ctx, err, proc.returncode)
@@ -333,10 +352,12 @@ class BaseAgent:
             return result
 
     async def cancel(self) -> bool:
+        if not self.busy:
+            return False
+        self._cancel_requested = True
         proc = self._proc
         if proc is None or proc.returncode is not None:
-            return False
-        proc._m5_cancelled = True  # type: ignore[attr-defined]
+            return True
         proc.kill()
         return True
 
@@ -438,6 +459,13 @@ class CodexAgent(BaseAgent):
         self.bin = find_codex(cfg.codex_bin)
         super().__init__(cfg, cfg.state_path.with_name("state_codex.json"))
 
+    async def _prepare_command(self, resume: str | None) -> list[str]:
+        # A Store update removes the versioned WindowsApps path while the bridge stays up.
+        if not self.cfg.codex_bin and not Path(self.bin).is_file():
+            self.bin = await asyncio.to_thread(find_codex)
+            log.info("Codex executable changed to %s", self.bin)
+        return self._command(resume)
+
     def _command(self, resume: str | None) -> list[str]:
         cmd = [self.bin, "exec"]
         if resume:
@@ -468,7 +496,8 @@ class CodexAgent(BaseAgent):
             ctx["done"] = True
         elif kind in ("turn.failed", "error"):
             err = event.get("error") or {}
-            ctx["error"] = str(err.get("message") if isinstance(err, dict) else err or event.get("message") or kind)
+            detail = err.get("message") if isinstance(err, dict) else err
+            ctx["error"] = str(detail or event.get("message") or kind)
         return []
 
     def _parse(self, ctx: dict, err: bytes, code: int | None) -> AgentResult:

@@ -1,577 +1,2546 @@
 <!doctype html>
 <html lang="ru">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>m5v1 · мост</title>
-<style>
-  :root {
-    --bg: #03070c; --panel: rgba(6, 22, 34, 0.78); --line: rgba(54, 228, 255, 0.28);
-    --cyan: #36e4ff; --ink: #eaf6ff; --dim: #6f8ea0; --warm: #ffc56b; --ok: #3dff9a; --bad: #ff5d6c; --ask: #ffe14d;
-    --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
-    --sans: "Inter", "Segoe UI", system-ui, sans-serif;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { background: var(--bg); color: var(--ink); font-family: var(--sans); min-height: 100%; }
-  body {
-    background:
-      radial-gradient(ellipse 60% 50% at 40% 40%, rgba(10, 34, 51, 0.85), transparent 70%),
-      linear-gradient(rgba(54, 228, 255, 0.035) 1px, transparent 1px) 0 0 / 48px 48px,
-      linear-gradient(90deg, rgba(54, 228, 255, 0.035) 1px, transparent 1px) 0 0 / 48px 48px,
-      var(--bg);
-  }
-  header { display: flex; align-items: center; gap: 18px; padding: 18px 28px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  .brand { font-weight: 800; font-size: 26px; letter-spacing: -0.02em; }
-  .brand span { color: var(--cyan); font-weight: 400; }
-  .hud { font-family: var(--mono); font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cyan); }
-  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-family: var(--mono); font-size: 13px; color: var(--dim); }
-  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); box-shadow: 0 0 0 0 transparent; }
-  .dot.on { background: var(--ok); box-shadow: 0 0 10px var(--ok); }
-  .dot.off { background: var(--bad); }
-  .spacer { flex: 1; }
-  button { font: inherit; color: var(--ink); background: rgba(54, 228, 255, 0.08); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
-  button:hover { border-color: var(--cyan); }
-  button.active { background: rgba(54, 228, 255, 0.22); border-color: var(--cyan); }
-  main { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); gap: 22px; padding: 22px 28px; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px 20px; backdrop-filter: blur(6px); }
-  .card h2 { font-family: var(--mono); font-size: 13px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--cyan); font-weight: 500; margin-bottom: 12px; }
-  #stage { position: relative; padding: 8px; }
-  #flow { width: 100%; height: auto; display: block; }
-  .node-label { font-family: var(--mono); font-size: 15px; letter-spacing: 0.14em; fill: var(--cyan); text-transform: uppercase; }
-  .node-sub { font-family: var(--sans); font-size: 14px; fill: var(--dim); }
-  .link { stroke: var(--line); stroke-width: 2; fill: none; stroke-dasharray: 3 9; }
-  .link.hot { stroke: var(--cyan); stroke-dasharray: none; filter: drop-shadow(0 0 6px rgba(54,228,255,.8)); }
-  .node-ring { fill: rgba(6, 22, 34, 0.9); stroke: var(--line); stroke-width: 2; transition: stroke .3s, filter .3s; }
-  .node.hot .node-ring { stroke: var(--cyan); filter: drop-shadow(0 0 10px rgba(54,228,255,.7)); }
-  .node.ask .node-ring { stroke: var(--ask); filter: drop-shadow(0 0 12px rgba(255,225,77,.8)); }
-  .node.ok .node-ring { stroke: var(--ok); filter: drop-shadow(0 0 12px rgba(61,255,154,.8)); }
-  .node.bad .node-ring { stroke: var(--bad); }
-  .spin { transform-box: fill-box; transform-origin: center; animation: spin 14s linear infinite; }
-  .spin.rev { animation-duration: 22s; animation-direction: reverse; }
-  .busy .spin { animation-duration: 3s; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  #stage-status { position: absolute; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 18px; color: var(--ink); min-height: 26px; }
-  #now .cmd { font-size: 24px; font-weight: 700; color: var(--warm); min-height: 32px; word-break: break-word; }
-  #now .meta { margin: 10px 0 14px; display: flex; gap: 8px; flex-wrap: wrap; }
-  .chip { font-family: var(--mono); font-size: 12px; letter-spacing: .1em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--cyan); }
-  .chip.done { color: var(--ok); border-color: rgba(61,255,154,.4); }
-  .chip.error, .chip.cancelled { color: var(--bad); border-color: rgba(255,93,108,.4); }
-  .chip.confirm, .chip.approve { color: var(--ask); border-color: rgba(255,225,77,.5); }
-  #steps { font-family: var(--mono); font-size: 14px; line-height: 1.75; max-height: 260px; overflow: auto; color: #a8e3f2; }
-  #steps div { animation: rise .35s ease-out both; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #steps div::before { content: "› "; color: var(--cyan); }
-  @keyframes rise { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: none; } }
-  #reply { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); white-space: pre-wrap; line-height: 1.5; min-height: 24px; }
-  #ask { margin-top: 12px; color: var(--ask); font-family: var(--mono); font-size: 14px; }
-  #history { grid-column: 1 / -1; }
-  table { width: 100%; border-collapse: collapse; font-size: 15px; }
-  td, th { text-align: left; padding: 9px 10px; border-bottom: 1px solid rgba(54,228,255,.12); vertical-align: top; }
-  th { font-family: var(--mono); font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--dim); font-weight: 500; }
-  td.t { color: var(--dim); font-family: var(--mono); white-space: nowrap; }
-  td.txt { color: var(--warm); }
-  td.rep { color: #c8dde7; max-width: 520px; }
-  button:disabled { opacity: .45; cursor: default; border-color: var(--line); }
-  button.stop { border-color: rgba(255,93,108,.55); color: #ffd3d8; background: rgba(255,93,108,.10); }
-  button.go { border-color: rgba(61,255,154,.6); color: #cfffe6; background: rgba(61,255,154,.12); }
-  .ctl { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; color: var(--dim); user-select: none; padding: 6px 4px; }
-  .switch .track { width: 42px; height: 24px; border-radius: 999px; background: #10202a; border: 1px solid var(--line); position: relative; transition: background .2s, border-color .2s; }
-  .switch .track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--dim); transition: left .2s, background .2s; }
-  .switch.on { color: var(--ink); }
-  .switch.on .track { background: rgba(61,255,154,.18); border-color: rgba(61,255,154,.6); }
-  .switch.on .track::after { left: 21px; background: var(--ok); box-shadow: 0 0 8px var(--ok); }
-  .switch.wait { opacity: .5; pointer-events: none; }
-  #ctl-note { font-size: 13px; color: var(--dim); max-width: 340px; }
-  #swarm { position: absolute; pointer-events: none; }
-  .node.off .node-ring { stroke: rgba(255,93,108,.55); stroke-dasharray: 6 6; filter: none; }
-  .node.off > g, .node.off .node-label { opacity: .4; }
-  .node.off .node-sub { fill: var(--bad); }
-  .link.off { stroke: rgba(255,93,108,.35); }
-  #stopped { display: none; position: absolute; inset: 52px 8px 8px; align-items: center; justify-content: center; flex-direction: column; gap: 16px;
-             background: rgba(3,7,12,.72); border-radius: 14px; text-align: center; backdrop-filter: blur(2px); }
-  #stopped.show { display: flex; }
-  #stopped b { font-size: 26px; }
-  #stopped p { color: var(--dim); max-width: 420px; line-height: 1.5; }
-  #stopped button { font-size: 18px; padding: 12px 26px; }
-  #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #2a0f14; border: 1px solid var(--bad); color: #ffd3d8;
-           padding: 12px 18px; border-radius: 12px; max-width: 90vw; display: none; z-index: 5; }
-  #login { display: none; max-width: 460px; margin: 80px auto; }
-  #login input { width: 100%; margin: 12px 0; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: #02060a; color: var(--ink); font-family: var(--mono); }
-  .empty { color: var(--dim); }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; padding: 16px; } header { padding: 14px 16px; } }
-</style>
-</head>
-<body>
-<header>
-  <div class="brand">m5v1 <span>· мост</span></div>
-  <span class="pill"><span id="link-dot" class="dot"></span><span id="link-text">подключаюсь…</span></span>
-  <span class="pill"><span id="dev-dot" class="dot"></span><span id="dev-text">Cardputer: —</span></span>
-  <span class="spacer"></span>
-  <span class="hud" id="bridge-name"></span>
-  <div class="ctl" id="ctl" hidden>
-    <button id="power-btn" title="Остановить или запустить мост">Остановить</button>
-    <button id="restart-btn" title="Перезапустить мост (например, после правки config.toml)">Перезапустить</button>
-    <span class="switch" id="auto-sw" role="switch" tabindex="0" title="Запускать мост при входе в Windows (задача «m5bridge» в Планировщике заданий)"><span class="track"></span><span>Автозапуск</span></span>
-  </div>
-  <span id="ctl-note" hidden></span>
-  <button id="demo-btn" title="Показать работу моста на примерах, без настоящих команд">Демо</button>
-</header>
-
-<section id="login" class="card">
-  <h2>Доступ к мосту</h2>
-  <p>Панель открыта не с этого компьютера. Введите токен моста из <code>bridge/config.toml</code> ([server] token).</p>
-  <input id="token" type="password" autocomplete="off" placeholder="токен" />
-  <button id="token-save">Подключиться</button>
-</section>
-
-<main id="app">
-  <section class="card" id="stage">
-    <h2>Поток команды</h2>
-    <svg id="flow" viewBox="0 0 1070 520" aria-label="Схема: Cardputer, мост, агенты">
-      <defs>
-        <radialGradient id="core" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stop-color="#36e4ff" stop-opacity=".95" />
-          <stop offset=".6" stop-color="#36e4ff" stop-opacity=".25" />
-          <stop offset="1" stop-color="#36e4ff" stop-opacity="0" />
-        </radialGradient>
-      </defs>
-      <!-- links: device -> bridge -> each target -->
-      <path id="l-dev" class="link" d="M 175 260 C 260 260, 300 260, 400 260" />
-      <path id="l-claude" class="link" d="M 560 260 C 640 260, 650 90, 760 90" />
-      <path id="l-codex" class="link" d="M 560 260 C 640 260, 650 205, 760 205" />
-      <path id="l-window" class="link" d="M 560 260 C 640 260, 650 320, 760 320" />
-      <path id="l-pc" class="link" d="M 560 260 C 640 260, 650 435, 760 435" />
-
-      <!-- Cardputer -->
-      <g id="n-dev" class="node">
-        <circle class="node-ring" cx="110" cy="260" r="64" />
-        <g transform="translate(70 232)">
-          <rect x="0" y="0" width="80" height="56" rx="8" fill="#d9dde2" />
-          <rect x="22" y="6" width="36" height="18" rx="3" fill="#0b1a24" />
-          <rect x="25" y="9" width="30" height="4" fill="#36e4ff" opacity=".9" />
-          <g fill="#2b2f36"><rect x="6" y="30" width="68" height="5" rx="2" /><rect x="6" y="38" width="68" height="5" rx="2" /><rect x="6" y="46" width="68" height="5" rx="2" /></g>
-        </g>
-        <text class="node-label" x="110" y="352" text-anchor="middle">Cardputer</text>
-        <text class="node-sub" id="dev-sub" x="110" y="374" text-anchor="middle">голос · текст</text>
-      </g>
-
-      <!-- the bridge -->
-      <g id="n-bridge" class="node">
-        <circle cx="480" cy="260" r="150" fill="url(#core)" opacity=".10" />
-        <circle class="spin" cx="480" cy="260" r="128" fill="none" stroke="#36e4ff" stroke-width="1.5" stroke-dasharray="14 10" opacity=".35" />
-        <circle class="spin rev" cx="480" cy="260" r="140" fill="none" stroke="#36e4ff" stroke-width="5" stroke-dasharray="1.5 12" opacity=".25" />
-        <text class="node-label" x="480" y="424" text-anchor="middle">Мост</text>
-        <text class="node-sub" id="bridge-sub" x="480" y="446" text-anchor="middle">распознавание · маршрутизация</text>
-      </g>
-
-      <!-- targets -->
-      <g id="n-claude" class="node"><circle class="node-ring" cx="800" cy="90" r="36" /><text class="node-label" x="850" y="86">Claude</text><text class="node-sub" x="850" y="106">агент Claude Code</text></g>
-      <g id="n-codex" class="node"><circle class="node-ring" cx="800" cy="205" r="36" /><text class="node-label" x="850" y="201">Codex</text><text class="node-sub" x="850" y="221">агент Codex</text></g>
-      <g id="n-window" class="node"><circle class="node-ring" cx="800" cy="320" r="36" /><text class="node-label" x="850" y="316">Окно</text><text class="node-sub" id="window-sub" x="850" y="336">окно ПК</text></g>
-      <g id="n-pc" class="node"><circle class="node-ring" cx="800" cy="435" r="36" /><text class="node-label" x="850" y="431">ПК</text><text class="node-sub" x="850" y="451">клавиатура · команды</text></g>
-      <g fill="#36e4ff" font-family="Consolas, monospace" font-size="20" text-anchor="middle" dominant-baseline="central">
-        <text x="800" y="90">C</text><text x="800" y="205">X</text><text x="800" y="320">▣</text><text x="800" y="435">⌨</text>
-      </g>
-      <g id="pulses"></g>
-    </svg>
-    <canvas id="swarm"></canvas>
-    <div id="stage-status"></div>
-    <div id="stopped"><b>Мост остановлен</b><p>Cardputer не получает ответов, пока мост выключен.</p><button class="go" id="start-big">Запустить мост</button></div>
-  </section>
-
-  <section class="card" id="now">
-    <h2>Сейчас</h2>
-    <div class="cmd" id="now-cmd"><span class="empty">ждём команду с Cardputer…</span></div>
-    <div class="meta" id="now-meta"></div>
-    <div id="steps"></div>
-    <div id="ask"></div>
-    <div id="reply"></div>
-  </section>
-
-  <section class="card" id="history">
-    <h2>Последние задачи</h2>
-    <table><thead><tr><th>Время</th><th>Режим</th><th>Команда</th><th>Итог</th><th>Ответ</th></tr></thead><tbody id="hist"></tbody></table>
-  </section>
-</main>
-<div id="toast"></div>
-
-<script>
-(function () {
-  "use strict";
-  var MODE = { claude: "claude", agent: "claude", codex: "codex", window: "window", desktop: "window", type: "pc" };
-  var MODE_RU = { claude: "Claude", agent: "Claude", codex: "Codex", window: "Окно", desktop: "Окно", type: "Диктовка" };
-  var STATE_RU = { queued: "в очереди", transcribing: "распознаю речь", confirm: "ждёт Enter", running: "выполняется",
-                   approve: "ждёт разрешения", done: "готово", error: "ошибка", cancelled: "отменено" };
-  var $ = function (id) { return document.getElementById(id); };
-  var svgns = "http://www.w3.org/2000/svg";
-  var token = localStorage.getItem("m5v1-token") || "";
-  var demo = false, demoTimer = null;
-  var seen = {};              // job id -> {state, steps}
-  var current = null;         // job shown in "Сейчас"
-
-  // ---- the bridge as a swarm of neurons (canvas over the scheme) ------------
-  var Swarm = (function () {
-    var cv = $("swarm"), ctx = cv.getContext("2d");
-    var CX = 480, CY = 260, R = 112, N = 200;
-    var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    var COLORS = { cyan: [54, 228, 255], warm: [255, 197, 107], ask: [255, 225, 77], ok: [61, 255, 154], bad: [255, 93, 108], off: [70, 92, 104] };
-    var nodes = [], nb = [], edges = [], sparks = [], dust = [], flowParts = [];
-    var level = 0.22, target = 0.22, tint = COLORS.cyan.slice(), base = COLORS.cyan, flashUntil = 0, flashCol = null;
-    var flow = null, flowAcc = 0, rot = 0, last = performance.now(), dpr = 1, scale = 1;
-    var seed = 11; function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-
-    for (var i = 0; i < N; i++) {           // a fuzzy sphere: shell neurons plus a denser core
-      var y = 1 - 2 * (i + 0.5) / N, rr = Math.sqrt(1 - y * y), th = i * 2.399963;
-      var d = i % 4 === 0 ? 0.25 + rnd() * 0.45 : 0.78 + rnd() * 0.3;
-      nodes.push({ x: Math.cos(th) * rr * d, y: y * d, z: Math.sin(th) * rr * d, ph: rnd() * 6.283, e: 0, px: 0, py: 0, pz: 0, k: 1 });
-      nb.push([]);
-    }
-    var seenEdge = {};
-    nodes.forEach(function (a, ia) {        // wire each neuron to its 3 nearest neighbours
-      nodes.map(function (b, ib) { return [ib, (a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)]; })
-        .sort(function (p, q) { return p[1] - q[1]; }).slice(1, 4).forEach(function (p) {
-          var key = Math.min(ia, p[0]) + "-" + Math.max(ia, p[0]);
-          if (!seenEdge[key]) { seenEdge[key] = 1; edges.push([ia, p[0]]); nb[ia].push(p[0]); nb[p[0]].push(ia); }
-        });
-    });
-    for (i = 0; i < 110; i++) dust.push({ a: rnd() * 6.283, r: 1.25 + rnd() * 0.6, sp: (0.08 + rnd() * 0.25) * (rnd() < 0.5 ? -1 : 1), y: (rnd() - 0.5) * 0.6, s: 0.4 + rnd() });
-
-    function resize() {
-      var svg = $("flow").getBoundingClientRect(), st = $("stage").getBoundingClientRect();
-      dpr = window.devicePixelRatio || 1; scale = svg.width / 1070;
-      cv.style.left = (svg.left - st.left) + "px"; cv.style.top = (svg.top - st.top) + "px";
-      cv.style.width = svg.width + "px"; cv.style.height = svg.height + "px";
-      cv.width = Math.round(svg.width * dpr); cv.height = Math.round(svg.height * dpr);
-    }
-    window.addEventListener("resize", resize);
-
-    function fire(i, s, gen) {
-      var n = nodes[i]; n.e = Math.min(1.5, n.e + s);
-      if (gen > 3) return;
-      nb[i].forEach(function (j) {
-        if (Math.random() < 0.14 + level * 0.24) sparks.push({ a: i, b: j, u: 0, d: 160 + Math.random() * 220, gen: (gen || 0) + 1 });
-      });
-    }
-    function rgba(c, a) { return "rgba(" + (c[0] | 0) + "," + (c[1] | 0) + "," + (c[2] | 0) + "," + Math.max(0, Math.min(1, a)).toFixed(3) + ")"; }
-
-    function frame(now) {
-      requestAnimationFrame(frame);
-      var dt = Math.min(64, now - last); last = now;
-      if (document.hidden || !cv.width) return;
-      level += (target - level) * Math.min(1, dt / 500);
-      var want = flashCol && now < flashUntil ? flashCol : base;
-      for (var c = 0; c < 3; c++) tint[c] += (want[c] - tint[c]) * Math.min(1, dt / 260);
-      rot += dt * (reduce ? 0.00004 : 0.00010 + level * 0.00055);
-
-      ctx.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
-      ctx.clearRect(0, 0, 1070, 520);
-      ctx.globalCompositeOperation = "lighter";
-
-      // core glow
-      var g = ctx.createRadialGradient(CX, CY, 0, CX, CY, R * 1.35);
-      g.addColorStop(0, rgba(tint, 0.07 + level * 0.16)); g.addColorStop(0.5, rgba(tint, 0.03 + level * 0.05)); g.addColorStop(1, rgba(tint, 0));
-      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(CX, CY, R * 1.35, 0, 6.283); ctx.fill();
-
-      // project neurons: slow rotation, breathing, a tilt so it reads as 3D
-      var cr = Math.cos(rot), sr = Math.sin(rot), tilt = 0.38, ct = Math.cos(tilt), stt = Math.sin(tilt);
-      nodes.forEach(function (n) {
-        var w = 1 + 0.035 * Math.sin(now * 0.0011 + n.ph) + level * 0.05 * Math.sin(now * 0.0047 + n.ph * 3) + n.e * 0.04;
-        var x = n.x * w, y = n.y * w, z = n.z * w;
-        var x1 = x * cr + z * sr, z1 = -x * sr + z * cr;
-        var y2 = y * ct - z1 * stt, z2 = y * stt + z1 * ct;
-        var k = 3.4 / (3.4 + z2);
-        n.px = CX + x1 * R * k; n.py = CY + y2 * R * k; n.pz = z2; n.k = k;
-        n.e = Math.max(0, n.e - dt * 0.0021);
-      });
-
-      // synapses
-      ctx.lineWidth = 0.9;
-      edges.forEach(function (ed) {
-        var a = nodes[ed[0]], b = nodes[ed[1]], depth = 1 - (a.pz + b.pz + 2) / 4;
-        var al = (0.10 + level * 0.12) * (0.4 + depth) + (a.e + b.e) * 0.22;
-        if (al < 0.01) return;
-        ctx.strokeStyle = rgba(tint, al); ctx.beginPath(); ctx.moveTo(a.px, a.py); ctx.lineTo(b.px, b.py); ctx.stroke();
-      });
-
-      // spontaneous firing, more when busy; signals travel along synapses and cascade
-      var rate = reduce ? 0.3 : 1 + level * level * 14;
-      if (Math.random() < rate * dt / 1000) fire((Math.random() * N) | 0, 0.9, 0);
-      for (var s = sparks.length - 1; s >= 0; s--) {
-        var sp = sparks[s]; sp.u += dt / sp.d;
-        if (sp.u >= 1) { sparks.splice(s, 1); fire(sp.b, 0.55, sp.gen); continue; }
-        var A = nodes[sp.a], B = nodes[sp.b], x = A.px + (B.px - A.px) * sp.u, y = A.py + (B.py - A.py) * sp.u;
-        var tx = A.px + (B.px - A.px) * Math.max(0, sp.u - 0.3), ty = A.py + (B.py - A.py) * Math.max(0, sp.u - 0.3);
-        ctx.strokeStyle = "rgba(255,255,255,0.5)"; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(x, y); ctx.stroke();
-        ctx.fillStyle = rgba(tint, 0.95); ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 6.283); ctx.fill();
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>M5 Bridge · m5v1</title>
+    <link rel="icon" href="data:," />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #060a0e;
+        --panel: #0b1118;
+        --edge: #20303b;
+        --faint: #192630;
+        --text: #e9f4f8;
+        --dim: #8ea4b4;
+        --blue: #52e0fa;
+        --mint: #54eabb;
+        --coral: #ff9775;
+        --red: #ff7f8a;
+        --gold: #ffcd75;
+        --mono: Consolas, 'Courier New', monospace;
+        --pad: clamp(16px, 2.1vw, 38px);
       }
-      if (sparks.length > 160) sparks.splice(0, sparks.length - 160);
-
-      // neurons
-      nodes.forEach(function (n) {
-        var depth = 1 - (n.pz + 1) / 2, r = (0.7 + 1.0 * n.k) * (1 + Math.min(1, n.e) * 0.9);
-        if (n.e > 0.4) {
-          var gl = ctx.createRadialGradient(n.px, n.py, 0, n.px, n.py, r * 4.5);
-          gl.addColorStop(0, rgba(tint, 0.42 * n.e)); gl.addColorStop(1, rgba(tint, 0));
-          ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(n.px, n.py, r * 4.5, 0, 6.283); ctx.fill();
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          14px/1.45 'Segoe UI Variable',
+          'Segoe UI',
+          sans-serif;
+      }
+      button,
+      input,
+      textarea,
+      select {
+        color: inherit;
+        font: inherit;
+        min-width: 0;
+      }
+      button,
+      select {
+        cursor: pointer;
+      }
+      button {
+        border: 0;
+        background: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        white-space: nowrap;
+        transition:
+          0.16s color,
+          0.16s background,
+          0.16s border-color;
+        padding: 0;
+        color: var(--dim);
+        font-weight: 550;
+      }
+      button:hover {
+        color: white;
+      }
+      button:disabled,
+      select:disabled {
+        opacity: 0.45;
+        cursor: default;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      textarea:focus-visible,
+      summary:focus-visible {
+        outline: 2px solid var(--blue);
+        outline-offset: 2px;
+      }
+      svg {
+        display: block;
+        flex-shrink: 0;
+      }
+      .i {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.75;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .row,
+      header,
+      .bar,
+      .title,
+      .tools,
+      .led,
+      .tag {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .grow {
+        flex: 1;
+      }
+      .mono,
+      time,
+      code {
+        font: 12px var(--mono);
+        letter-spacing: 0.025em;
+      }
+      .sub {
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .eyebrow {
+        font: 11px var(--mono);
+        letter-spacing: 0.13em;
+        text-transform: uppercase;
+        color: var(--dim);
+      }
+      .led {
+        font-size: 13px;
+        font-weight: 500;
+        gap: 8px;
+        white-space: nowrap;
+      }
+      .led:before,
+      .status:before {
+        content: '';
+        display: inline-block;
+        width: 6px;
+        height: 6px;
+        flex-shrink: 0;
+        background: currentColor;
+        border-radius: 50%;
+        box-shadow: 0 0 9px currentColor;
+      }
+      .good,
+      .done,
+      .online {
+        color: var(--mint);
+      }
+      .off,
+      .cancelled {
+        color: var(--dim);
+      }
+      .running,
+      .transcribing,
+      .queued {
+        color: var(--blue);
+      }
+      .error {
+        color: var(--red);
+      }
+      .confirm,
+      .approve,
+      .warning {
+        color: var(--gold);
+      }
+      header {
+        height: 72px;
+        border-bottom: 1px solid var(--edge);
+        padding: 0 var(--pad);
+        background: #090f15;
+        gap: 20px;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        color: #edfcff;
+        font:
+          700 19px 'Segoe UI',
+          sans-serif;
+        letter-spacing: 0.1em;
+        white-space: nowrap;
+      }
+      .logo svg {
+        width: 41px;
+        height: 34px;
+        color: var(--blue);
+        filter: drop-shadow(0 0 10px #50dfff33);
+      }
+      .logo b {
+        color: var(--blue);
+        font-weight: 800;
+      }
+      .rule {
+        height: 23px;
+        border-left: 1px solid #293943;
+      }
+      #clock {
+        font-size: 14px;
+        letter-spacing: 0.07em;
+        color: #bed3de;
+      }
+      .btn,
+      .square,
+      select {
+        height: 36px;
+        border-radius: 7px;
+        border: 1px solid #2a3b47;
+        background: #101a23;
+        padding: 0 13px;
+        font-size: 13px;
+        color: #c5d5e0;
+      }
+      .btn:hover,
+      .square:hover,
+      select:hover {
+        background: #172835;
+        border-color: #446070;
+      }
+      .square {
+        width: 36px;
+        padding: 0;
+      }
+      .primary {
+        color: #04141b;
+        background: var(--blue);
+        border-color: var(--blue);
+        font-weight: 700;
+      }
+      .primary:hover {
+        color: #000;
+        background: #92edff;
+      }
+      .danger {
+        color: var(--red);
+        border-color: #683943;
+        background: #29171e;
+      }
+      #demo.on {
+        background: #392c19;
+        color: var(--gold);
+        border-color: #72542c;
+      }
+      main {
+        max-width: 2100px;
+        margin: auto;
+        height: calc(100dvh - 72px);
+        min-height: 685px;
+        display: grid;
+        grid-template-columns: minmax(0, 1.9fr) minmax(355px, 1fr);
+        grid-template-rows: minmax(375px, 1.55fr) minmax(240px, 1fr);
+        gap: 16px;
+        padding: 20px var(--pad) 24px;
+      }
+      .panel {
+        position: relative;
+        overflow: hidden;
+        border: 1px solid var(--edge);
+        background: var(--panel);
+        border-radius: 14px;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .bar {
+        padding: 0 21px;
+        min-height: 60px;
+        border-bottom: 1px solid var(--faint);
+        gap: 12px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      .title,
+      h2 {
+        font-size: 17px;
+        font-weight: 620;
+        letter-spacing: -0.02em;
+      }
+      .title .i {
+        color: var(--blue);
+        width: 20px;
+        height: 20px;
+      }
+      #map {
+        isolation: isolate;
+        background: radial-gradient(ellipse at 48% 49%, #0a2836 0%, #091620 44%, #091119 78%);
+        border-color: #243644;
+      }
+      #map .bar {
+        border: 0;
+        z-index: 2;
+      }
+      #map .square {
+        border: 0;
+        background: transparent;
+        color: var(--dim);
+      }
+      #map .square:hover {
+        background: #203544;
+        color: white;
+      }
+      #map .tools {
+        gap: 0;
+      }
+      #map:before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background-image: radial-gradient(#46637766 0.8px, transparent 1px);
+        background-size: 18px 18px;
+        mask-image: linear-gradient(transparent, #000 20%, #000 85%, transparent);
+      }
+      #map.full {
+        position: fixed;
+        inset: 12px;
+        z-index: 6;
+        box-shadow: 0 0 0 50px #010407ef;
+      }
+      #net {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+      }
+      #plane {
+        position: absolute;
+        inset: 56px 0 38px;
+      }
+      .node {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        left: 84%;
+        width: clamp(125px, 20%, 185px);
+        height: 70px;
+        background: linear-gradient(110deg, #14212d, #0c161f);
+        border: 1px solid #30424e;
+        border-radius: 10px;
+        justify-content: flex-start;
+        padding: 0 clamp(10px, 1vw, 18px);
+        gap: 12px;
+        text-align: left;
+        color: #e3eff7;
+      }
+      .node strong {
+        display: block;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .node .led {
+        font-size: 12px;
+        margin-top: 3px;
+        gap: 6px;
+      }
+      .node .led:before {
+        width: 5px;
+        height: 5px;
+      }
+      .node .i {
+        width: 28px;
+        height: 28px;
+      }
+      .node.selected,
+      .node:hover {
+        border-color: var(--blue);
+        box-shadow:
+          0 0 24px #35d4f51c,
+          inset 0 0 18px #42cfea0d;
+        background: linear-gradient(120deg, #102f40, #0c1a25);
+      }
+      .node.selected:after {
+        content: '';
+        position: absolute;
+        border-radius: 2px;
+        right: -2px;
+        top: 31%;
+        height: 38%;
+        width: 3px;
+        background: var(--blue);
+        box-shadow: 0 0 10px var(--blue);
+      }
+      #n-codex {
+        top: 26%;
+      }
+      #n-claude {
+        top: 74%;
+      }
+      #n-claude.selected {
+        --blue: var(--coral);
+        background: linear-gradient(120deg, #332329, #151720);
+        box-shadow: 0 0 24px #ff8e6e13;
+      }
+      #device {
+        position: absolute;
+        left: 15%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 5px;
+        line-height: 1.2;
+      }
+      #device strong {
+        font-size: 16px;
+        font-weight: 600;
+        margin-top: 5px;
+      }
+      #deviceArt {
+        width: clamp(104px, 10.6vw, 171px);
+        height: auto;
+        filter: drop-shadow(0px 7px 8px #0009);
+      }
+      #device .led {
+        font-size: 12px;
+      }
+      #coreLabel {
+        position: absolute;
+        left: 48%;
+        top: calc(50% + var(--orbit, 120px));
+        transform: translateX(-50%);
+        white-space: nowrap;
+        color: #c2f6ff;
+        font: 600 12px var(--mono);
+        letter-spacing: 0.16em;
+        text-shadow: 0 1px 5px #000;
+      }
+      #foot {
+        position: absolute;
+        inset: auto 21px 14px;
+        justify-content: space-between;
+        color: var(--dim);
+        font: 12px var(--mono);
+      }
+      #foot .i {
+        height: 15px;
+        width: 15px;
+      }
+      #foot .row {
+        gap: 7px;
+      }
+      #tabs {
+        padding: 0 20px;
+        gap: 22px;
+        min-height: 58px;
+      }
+      .tab {
+        align-self: stretch;
+        border-bottom: 2px solid transparent;
+        letter-spacing: -0.01em;
+        font-size: 15px;
+      }
+      .tab.active {
+        color: var(--text);
+        border-color: var(--blue);
+      }
+      .tab.active .i {
+        color: var(--blue);
+      }
+      .count {
+        font: 12px var(--mono);
+        background: #162632;
+        color: #a6c5d6;
+        padding: 2px 6px;
+        border-radius: 5px;
+      }
+      #filter {
+        height: 31px;
+        font-size: 12px;
+        padding: 0 8px;
+        background: #0c141b;
+      }
+      .scroll {
+        overflow: auto;
+        min-height: 0;
+        scrollbar-color: #2c414e transparent;
+        scrollbar-width: thin;
+      }
+      #list {
+        flex: 1;
+      }
+      .job,
+      .labels {
+        display: grid;
+        grid-template-columns: 74px 95px minmax(50px, 1fr) 130px 19px;
+        align-items: center;
+        width: 100%;
+        gap: 10px;
+        text-align: left;
+        padding: 0 20px;
+      }
+      .labels {
+        font-size: 11px;
+        letter-spacing: 0.09em;
+        color: var(--dim);
+        text-transform: uppercase;
+        height: 36px;
+        background: #0c151d;
+        position: sticky;
+        top: 0;
+        z-index: 1;
+      }
+      .job {
+        height: 50px;
+        border-top: 1px solid #17232c;
+        color: #c7d7e1;
+        font-weight: 450;
+      }
+      .job:hover,
+      .process:hover {
+        background: #12202b;
+      }
+      .job.active {
+        background: #0e2330;
+        box-shadow: inset 3px 0 var(--blue);
+      }
+      .job time,
+      .job > .i {
+        color: var(--dim);
+      }
+      .job span,
+      .cut {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+      }
+      .job .row {
+        gap: 7px;
+        font-size: 13px;
+      }
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        font-size: 12px;
+        font-weight: 550;
+      }
+      .status:before {
+        box-shadow: none;
+      }
+      .process {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 13px 20px;
+        border-bottom: 1px solid var(--faint);
+      }
+      .process .i {
+        width: 22px;
+        height: 22px;
+      }
+      .process .grow {
+        min-width: 0;
+      }
+      .process .mono {
+        color: var(--dim);
+      }
+      #console {
+        grid-area: 1 / 2 / 3 / 3;
+      }
+      #console .bar {
+        min-height: 61px;
+      }
+      #agentBox {
+        padding: 20px 21px;
+        border-bottom: 1px solid var(--edge);
+        background: linear-gradient(105deg, #0e202d, transparent);
+      }
+      #agentBox h2 {
+        font-size: 22px;
+        line-height: 1.15;
+      }
+      #agentBox .led {
+        font-size: 12px;
+        margin-top: 5px;
+      }
+      #avatar {
+        width: 47px;
+        height: 47px;
+        border-radius: 11px;
+        border: 1px solid #295364;
+        background: #112c3a;
+        display: grid;
+        place-items: center;
+      }
+      #avatar .i {
+        width: 30px;
+        height: 30px;
+      }
+      #session {
+        margin-top: 17px;
+        display: flex;
+        justify-content: flex-start;
+        width: 100%;
+        font-size: 12px;
+        font-weight: 400;
+        gap: 8px;
+        height: 34px;
+        padding: 0 11px;
+        background: #080e1599;
+        color: #b1c6d5;
+        border-color: #253845;
+      }
+      #session .i {
+        width: 15px;
+      }
+      #feed {
+        flex: 1;
+        padding: 22px 21px;
+        overflow-wrap: anywhere;
+        position: relative;
+      }
+      .entry {
+        display: flex;
+        gap: 13px;
+        position: relative;
+        padding-bottom: 24px;
+      }
+      .entry:last-child {
+        padding-bottom: 0;
+      }
+      .entry:not(:last-child):before {
+        content: '';
+        position: absolute;
+        left: 15px;
+        top: 36px;
+        height: calc(100% - 41px);
+        border-left: 1px dashed #304654;
+      }
+      .icon {
+        display: grid;
+        place-items: center;
+        background: #15222e;
+        border: 1px solid #283c49;
+        height: 31px;
+        width: 31px;
+        border-radius: 8px;
+        color: #b8cbd7;
+        flex-shrink: 0;
+      }
+      .entry .grow {
+        min-width: 0;
+      }
+      .entry .row {
+        min-height: 29px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .entry time {
+        color: var(--dim);
+        margin-left: auto;
+        font-size: 11px;
+      }
+      .msg {
+        white-space: pre-wrap;
+        line-height: 1.55;
+        color: #dce9f0;
+        margin-top: 5px;
+        font-size: 15px;
+      }
+      details {
+        margin-top: 8px;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--dim);
+        font-size: 12px;
+      }
+      pre {
+        white-space: pre-wrap;
+        font: 12px/1.7 var(--mono);
+        color: #abccdc;
+        margin: 7px 0;
+        overflow-wrap: anywhere;
+      }
+      #cmd {
+        margin: 0 19px 16px;
+      }
+      #compose {
+        border-radius: 10px;
+        background: #070e15;
+        border: 1px solid #304554;
+        padding: 11px;
+      }
+      #compose:focus-within {
+        border-color: var(--blue);
+      }
+      textarea {
+        display: block;
+        border: 0;
+        background: transparent;
+        resize: none;
+        width: 100%;
+        height: 58px;
+        font-size: 14px;
+        line-height: 1.5;
+        font-family: inherit;
+        padding: 2px;
+        outline: 0 !important;
+      }
+      textarea::placeholder {
+        color: #8095a8;
+      }
+      #send {
+        width: 38px;
+        height: 35px;
+      }
+      #access {
+        font-size: 12px;
+        gap: 6px;
+        margin: 9px 2px 0;
+        justify-content: center;
+        color: #95a9b9;
+        display: flex;
+        align-items: center;
+      }
+      #access .i {
+        width: 14px;
+        height: 14px;
+      }
+      #actions {
+        margin: 0 20px 15px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+      }
+      #actions:empty {
+        display: none;
+      }
+      .empty {
+        display: grid;
+        align-content: center;
+        justify-items: center;
+        text-align: center;
+        gap: 8px;
+        color: var(--dim);
+        min-height: 125px;
+        height: 100%;
+        font-size: 13px;
+      }
+      .empty .i {
+        width: 32px;
+        height: 32px;
+        color: #476174;
+      }
+      .empty strong {
+        font-size: 15px;
+        color: #c4d6e0;
+      }
+      dialog {
+        background: #0c151e;
+        color: var(--text);
+        width: min(440px, 93vw);
+        border: 1px solid #334956;
+        border-radius: 14px;
+        padding: 22px;
+        box-shadow: 0 28px 120px #0009;
+        max-height: 85dvh;
+      }
+      dialog::backdrop {
+        background: #02070ccd;
+        backdrop-filter: blur(4px);
+      }
+      dialog p {
+        margin: 15px 0;
+        color: #afc3d0;
+      }
+      dialog .btn {
+        min-height: 38px;
+      }
+      dialog input {
+        width: 100%;
+        padding: 12px;
+        background: #060c12;
+        color: white;
+        border: 1px solid var(--edge);
+        border-radius: 7px;
+        margin: 10px 0;
+      }
+      dialog .item {
+        border-top: 1px solid var(--edge);
+        padding: 15px 0;
+        justify-content: space-between;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        white-space: normal;
+        width: 100%;
+        text-align: left;
+        overflow-wrap: anywhere;
+      }
+      #toast {
+        position: fixed;
+        z-index: 10;
+        bottom: 20px;
+        left: 50%;
+        transform: translateX(-50%);
+        max-width: 95vw;
+        width: max-content;
+        background: #182731;
+        padding: 12px 18px;
+        border: 1px solid #395466;
+        box-shadow: 0 10px 32px #000a;
+        border-radius: 10px;
+      }
+      @media (min-width: 1650px) {
+        main {
+          grid-template-columns: 2fr 1fr;
         }
-        ctx.fillStyle = n.e > 0.8 ? "rgba(255,255,255,0.85)" : rgba(tint, 0.22 + depth * 0.4 + level * 0.1 + n.e * 0.5);
-        ctx.beginPath(); ctx.arc(n.px, n.py, r, 0, 6.283); ctx.fill();
-      });
-
-      // orbiting dust
-      dust.forEach(function (p) {
-        p.a += p.sp * dt * 0.001 * (0.4 + level * 1.6);
-        var x = CX + Math.cos(p.a) * R * p.r, y = CY + Math.sin(p.a) * R * p.r * 0.34 + p.y * R * 0.5;
-        ctx.fillStyle = rgba(tint, (0.10 + level * 0.25) * p.s); ctx.beginPath(); ctx.arc(x, y, 0.9 * p.s, 0, 6.283); ctx.fill();
-      });
-
-      // a stream of particles along the active link (to the agent while it works)
-      if (flow) {
-        var path = $(flow.link);
-        flowAcc += dt;
-        while (path && flowAcc > 55) { flowAcc -= 55; flowParts.push({ path: path, len: path.getTotalLength(), rev: flow.rev, col: flow.col, u: 0, j: (Math.random() - 0.5) * 6 }); }
+        .job,
+        .labels {
+          grid-template-columns: 110px 120px minmax(0, 1fr) 160px 20px;
+        }
+        .node {
+          height: 82px;
+        }
       }
-      for (var f = flowParts.length - 1; f >= 0; f--) {
-        var q = flowParts[f]; q.u += dt / 900;
-        if (q.u >= 1) { flowParts.splice(f, 1); continue; }
-        var uu = q.rev ? 1 - q.u : q.u, pt = q.path.getPointAtLength(q.len * uu), a2 = Math.sin(q.u * Math.PI);
-        ctx.fillStyle = rgba(q.col, 0.85 * a2); ctx.beginPath(); ctx.arc(pt.x, pt.y + q.j * a2, 1.9, 0, 6.283); ctx.fill();
+      @media (max-width: 1150px) {
+        :root {
+          --pad: 15px;
+        }
+        main {
+          gap: 12px;
+          grid-template-columns: minmax(0, 1fr) 350px;
+        }
+        .node {
+          width: 118px;
+          gap: 8px;
+          padding: 0 9px;
+        }
+        .node .i {
+          width: 22px;
+        }
+        .node strong {
+          font-size: 14px;
+        }
+        .node .led {
+          font-size: 11px;
+        }
+        .job,
+        .labels {
+          grid-template-columns: 64px 78px 1fr 112px 16px;
+          gap: 6px;
+          padding: 0 14px;
+        }
+        #tabs {
+          gap: 14px;
+          padding: 0 14px;
+        }
+        header {
+          gap: 13px;
+        }
       }
-      ctx.globalCompositeOperation = "source-over";
-    }
+      @media (max-width: 940px) {
+        main {
+          grid-template-columns: 1fr;
+          grid-template-rows: 390px auto auto;
+          height: auto;
+        }
+        #console {
+          grid-area: 2/1/3/2;
+          min-height: 495px;
+          max-height: 720px;
+        }
+        #tasks {
+          min-height: 200px;
+          max-height: 460px;
+        }
+        #feed {
+          min-height: 160px;
+        }
+        #clock,
+        #host,
+        #hostRule {
+          display: none;
+        }
+        .node {
+          width: 21%;
+          padding-left: 12px;
+        }
+      }
+      @media (max-width: 600px) {
+        :root {
+          --pad: 10px;
+        }
+        header {
+          height: 60px;
+          gap: 8px;
+        }
+        .logo {
+          font-size: 15px;
+          gap: 5px;
+        }
+        .logo svg {
+          width: 31px;
+        }
+        .rule,
+        #bridgeText,
+        #clock,
+        #expand,
+        #edgeinfo,
+        .hideSmall,
+        #device .led:before {
+          display: none;
+        }
+        .tools {
+          gap: 6px;
+        }
+        header .btn {
+          font-size: 12px;
+          padding: 0 8px;
+        }
+        main {
+          padding-top: 10px;
+          grid-template-rows: 306px auto auto;
+        }
+        .bar {
+          min-height: 50px;
+          padding: 0 14px;
+        }
+        .title {
+          font-size: 15px;
+        }
+        #plane {
+          inset: 41px 0 29px;
+        }
+        .node {
+          width: 22%;
+          height: 74px;
+          flex-direction: column;
+          justify-content: center;
+          gap: 0;
+          text-align: center;
+          padding: 0;
+          left: 86%;
+        }
+        .node strong {
+          font-size: 12px;
+        }
+        .node .led {
+          font-size: 10px;
+          justify-content: center;
+        }
+        .node .i {
+          height: 22px;
+          margin-bottom: 3px;
+        }
+        #deviceArt {
+          width: 66px;
+        }
+        #device strong,
+        #device .led {
+          font-size: 11px;
+        }
+        #device {
+          left: 14%;
+        }
+        #coreLabel {
+          font-size: 10px;
+        }
+        #foot {
+          font-size: 10px;
+          inset: auto 12px 11px;
+        }
+        #tabs {
+          gap: 12px;
+          padding: 0 10px;
+        }
+        .tab {
+          font-size: 13px;
+          gap: 4px;
+        }
+        .tab .i,
+        #tabs .count {
+          display: none;
+        }
+        #filter {
+          max-width: 108px;
+          padding: 0 3px;
+        }
+        .job {
+          grid-template-columns: 64px 1fr 96px;
+          row-gap: 2px;
+          height: 65px;
+          font-size: 13px;
+        }
+        .job .row {
+          grid-column: 2;
+        }
+        .job > .cut {
+          grid-column: 1/4;
+          grid-row: 2;
+        }
+        .job > .i,
+        .labels {
+          display: none;
+        }
+        .job .status {
+          font-size: 11px;
+          justify-self: end;
+        }
+        .process {
+          padding: 10px;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+        .process .mono {
+          font-size: 10px;
+        }
+        #cmd {
+          margin: 0 13px 12px;
+        }
+        #agentBox,
+        #feed {
+          padding: 16px;
+        }
+        #actions {
+          margin: 0 12px 14px;
+        }
+        .btn,
+        .square {
+          min-height: 38px;
+        }
+      }
+      @media (max-width: 940px) {
+        main {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 390px) {
+        #tabs {
+          gap: 7px;
+        }
+        #tabs .grow {
+          display: none;
+        }
+        #filter {
+          margin-left: auto;
+          max-width: 96px;
+        }
+        header {
+          gap: 5px;
+        }
+        .logo {
+          font-size: 13px;
+        }
+        .tools {
+          gap: 4px;
+        }
+        #actions .btn {
+          font-size: 12px;
+          padding: 0 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="logo">
+        <svg viewBox="0 0 46 36" fill="currentColor">
+          <path d="M0 30 9 5h8l5 13L34 5h11l-9 25h-8l5-14-13 14h-3l-5-14-5 14Z" /></svg
+        ><span><b>M5</b> BRIDGE</span>
+      </div>
+      <span class="rule"></span
+      ><span class="led off" id="bridge"><span id="bridgeText">Подключение</span></span>
+      <span class="grow"></span>
+      <span class="row sub" id="host"><i data-i="pc"></i><span id="hostName">—</span></span
+      ><span class="rule" id="hostRule"></span><time id="clock"></time>
+      <div class="tools">
+        <button class="btn" id="openChat" style="color:#62f5d7" onclick="location.href='/chat'">Чат</button>
+        <button id="demo" class="btn"><i data-i="play"></i>Демо</button>
+        <button id="settings" class="square" title="Управление мостом" aria-label="Управление мостом">
+          <i data-i="settings"></i>
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="panel" id="map">
+        <div class="bar">
+          <h1 class="title"><i data-i="network"></i>Карта сети</h1>
+          <span class="grow"></span>
+          <div class="tools">
+            <button class="square" id="motion" title="Остановить анимацию" aria-label="Остановить анимацию">
+              <i data-i="pause"></i>
+            </button>
+            <button class="square" id="expand" title="Развернуть карту" aria-label="Развернуть карту">
+              <i data-i="expand"></i>
+            </button>
+          </div>
+        </div>
+        <canvas id="net" aria-hidden="true"></canvas>
+        <div id="plane">
+          <div id="device">
+            <svg id="deviceArt" viewBox="0 0 160 102" aria-label="M5Stack Cardputer ADV">
+              <defs>
+                <linearGradient id="frame" x2="0.5" y2="1">
+                  <stop stop-color="#f8faf2" />
+                  <stop offset="1" stop-color="#8596a1" />
+                </linearGradient>
+                <pattern id="keys" width="10.35" height="10.4" patternUnits="userSpaceOnUse" x="9" y="51">
+                  <rect width="9.3" height="9.3" rx="1.7" fill="#19222b" stroke="#64717b" stroke-width=".5" />
+                  <path d="M3 4h3m-2 2h2" stroke="#b2c4cd" stroke-width=".8" />
+                </pattern>
+                <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse">
+                  <circle cx="2" cy="2" r="1" fill="#4a5358" />
+                </pattern>
+              </defs>
+              <rect x="3" y="7" width="154" height="93" rx="9" fill="#333e45" />
+              <rect x="3" y="2" width="154" height="94" rx="8" fill="url(#frame)" stroke="#d4e4e6" />
+              <rect x="9" y="7" width="74" height="40" rx="3" fill="#111a24" />
+              <rect x="14" y="10" width="64" height="34" rx="1" fill="#071624" />
+              <path d="M18 15h17m4 0h8M18 39h28m4 0h6M69 15h5" stroke="#4fe2ea" opacity=".8" />
+              <path
+                d="M17 28h8l2-4 3 8 3-10 4 14 3-9h4l3-7 3 14 3-6h5l2-5 4 9 2-4h8"
+                stroke="#62f3ca"
+                stroke-width="1.4"
+                fill="none"
+              />
+              <text x="89" y="19" font-size="8" font-weight="900" fill="#101620">M5</text>
+              <text x="89" y="27" font-size="5" font-weight="700" fill="#253242">Cardputer</text>
+              <rect x="89" y="31" width="20" height="5" rx="1" fill="#f47b25" />
+              <rect x="117" y="10" width="32" height="31" rx="4" fill="url(#dots)" />
+              <rect x="7" y="49" width="146" height="44" rx="4" fill="#0b0f14" />
+              <rect x="9" y="51" width="143" height="41" rx="2" fill="url(#keys)" />
+              <g fill="#f58b36">
+                <rect x="9" y="51" width="9" height="9" rx="1.5" />
+                <rect x="143" y="72" width="9" height="9" rx="1.5" />
+              </g>
+              <rect x="60" y="82" width="41" height="9" rx="2" fill="#414b54" />
+              <path d="M72 88h15" stroke="#9eabb0" />
+            </svg>
+            <strong>Cardputer</strong><span id="devState" class="led off">Нет данных</span>
+          </div>
+          <span id="coreLabel">M5 CORE</span>
+          <button class="node" data-agent="codex" id="n-codex">
+            <i data-i="codex"></i><span><strong>Codex</strong><span class="led" id="s-codex"></span></span>
+          </button>
+          <button class="node" data-agent="claude" id="n-claude">
+            <i data-i="claude"></i><span><strong>Claude</strong><span class="led" id="s-claude"></span></span>
+          </button>
+        </div>
+        <div id="foot" class="row">
+          <span class="row"><i data-i="wifi"></i><span id="addr">—</span></span
+          ><span id="edgeinfo"></span><span id="version"></span>
+        </div>
+      </section>
+      <section class="panel" id="tasks">
+        <div class="bar" id="tabs">
+          <button class="tab active" id="jobsTab">
+            <i data-i="list"></i>Задачи <span id="total" class="count">0</span>
+          </button>
+          <button class="tab" id="procTab"><i data-i="pulse"></i>Процессы</button>
+          <span class="grow"></span>
+          <select id="filter" aria-label="Статус задач">
+            <option value="all">Все статусы</option>
+            <option value="active">Активные</option>
+            <option value="wait">Нужен ответ</option>
+            <option value="done">Готово</option>
+            <option value="error">Ошибки</option>
+            <option value="cancelled">Отменены</option>
+          </select>
+        </div>
+        <div id="list" class="scroll"></div>
+      </section>
+      <section class="panel" id="console">
+        <div class="bar">
+          <h2 class="title"><i data-i="terminal"></i>Консоль агента</h2>
+          <span class="grow"></span>
+          <button id="follow" title="Следить за новыми задачами" aria-pressed="true">
+            <i data-i="focus"></i>Авто
+          </button>
+        </div>
+        <div id="agentBox">
+          <div class="row">
+            <span id="avatar"></span>
+            <div class="grow">
+              <h2 id="agentName">Codex</h2>
+              <div class="led" id="agentState"></div>
+            </div>
+            <button class="square" id="new" title="Новая сессия" aria-label="Новая сессия">
+              <i data-i="plus"></i>
+            </button>
+          </div>
+          <button class="btn" id="session">
+            <i data-i="history"></i><span id="sid" class="cut">Сессии</span><span class="grow"></span
+            ><i data-i="chevron"></i>
+          </button>
+        </div>
+        <div id="feed" class="scroll"></div>
+        <div id="actions"></div>
+        <form id="cmd">
+          <div id="compose">
+            <textarea
+              id="prompt"
+              rows="2"
+              maxlength="4000"
+              aria-label="Задача для агента"
+              placeholder="Напишите задачу…"
+            ></textarea>
+            <div class="row">
+              <span class="sub" id="hint">Enter — отправить</span><span class="grow"></span>
+              <button
+                class="btn primary"
+                type="submit"
+                id="send"
+                title="Отправить задачу"
+                aria-label="Отправить задачу"
+              >
+                <i data-i="send"></i>
+              </button>
+            </div>
+          </div>
+          <div id="access"></div>
+        </form>
+      </section>
+    </main>
+    <dialog id="modal">
+      <div class="row">
+        <h2 id="modalTitle" class="grow"></h2>
+        <button class="square" id="close" aria-label="Закрыть"><i data-i="close"></i></button>
+      </div>
+      <div id="modalBody"></div>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
 
-    resize(); setTimeout(resize, 300);
-    requestAnimationFrame(frame);
-    var LEVEL = { off: 0, idle: 0.22, listen: 0.55, confirm: 0.45, run: 1, ask: 0.7 };
-    return {
-      set: function (state, link) {           // the swarm's mood, plus the link it streams along
-        target = LEVEL[state] == null ? 0.22 : LEVEL[state];
-        base = state === "off" ? COLORS.off : state === "ask" || state === "confirm" ? COLORS.ask : state === "listen" ? COLORS.warm : COLORS.cyan;
-        flow = link ? { link: link.id, rev: !!link.rev, col: link.col || COLORS.cyan } : null;
-      },
-      burst: function (n) { for (var i = 0; i < (n || 4); i++) fire((Math.random() * N) | 0, 1, 1); },
-      inject: function () { nodes.forEach(function (n, i) { if (n.px < CX - R * 0.55) fire(i, 1, 2); }); },
-      flash: function (name, ms) { flashCol = COLORS[name]; flashUntil = performance.now() + (ms || 1200); this.burst(8); },
-      colors: COLORS,
-    };
-  })();
+    <script>
+      'use strict';
+      const $ = (id) => document.getElementById(id);
+      const paths = {
+        pc: 'M3 4h18v13H3z M9 21h6m-3-4v4',
+        play: 'M6 4l13 8-13 8z',
+        pause: 'M8 5v14m8-14v14',
+        settings:
+          'M9 4l1-2h4l1 2 2 1 2-.4 2.4 3.8-1.6 2v3.2l1.6 2-2.4 3.8-2-.4-2 1-1 2h-4l-1-2-2-1-2 .4-2.4-3.8 1.6-2v-3.2l-1.6-2L5 4.6 7 5z M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+        network:
+          'M15 5a3 3 0 1 1-6 0 3 3 0 0 1 6 0M8 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M6 15l4-7m4 0 4 7m-10 3h8',
+        expand: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
+        wifi: 'M2 8q10-9 20 0M5 12q7-6 14 0m-11 4q4-3 8 0m-8 0M12 20h.1',
+        list: 'M9 6h12M9 12h12M9 18h12M3 6l1 1 2-3M3 12l1 1 2-3M3 18h2',
+        pulse: 'M2 12h5l3-9 4 18 3-9h5',
+        terminal: 'M4 5l7 7-7 7m9-1h8',
+        focus: 'M9 3H4v5m11-5h5v5M4 16v5h5m6 0h5v-5M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+        plus: 'M4 12h16M12 4v16',
+        close: 'M5 5l14 14m0-14L5 19',
+        chevron: 'M6 9l6 6 6-6',
+        right: 'M9 6l6 6-6 6',
+        history: 'M3 5v6h6M3 11a9 9 0 1 1 2 7M12 7v5l3 2',
+        send: 'M3 10 21 3l-7 18-3-8zM21 3 11 13',
+        stop: 'M5 5h14v14H5z',
+        user: 'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21q0-6 8-6t8 6',
+        copy: 'M9 9h12v12H9zM5 15H3V3h12v2',
+        retry: 'M4 4v6h6M4 10a8.5 8.5 0 1 1 2 8',
+        mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0m-7 7v4',
+        shield: 'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM12 7v5m0 4h.1',
+        key: 'M13 11a5 5 0 1 0-2-2l-8 8v4h4v-3h3v-3z',
+        codex:
+          'M252.696 108.76C289.08 99.0102 326.139 110.262 351.012 135.082C384.964 126.023 422.686 134.81 449.319 161.442C475.953 188.076 484.738 225.801 475.679 259.75V259.753C500.503 284.626 511.752 321.686 502.005 358.069C492.257 394.45 463.982 420.921 430.049 430.052C420.92 463.983 394.451 492.258 358.068 502.006C321.687 511.753 284.624 500.5 259.752 475.68C225.799 484.74 188.077 475.954 161.445 449.321C134.812 422.688 126.024 384.963 135.084 351.014C110.261 326.14 99.0114 289.081 108.759 252.697C118.506 216.317 146.783 189.845 180.714 180.715C189.843 146.784 216.313 118.508 252.696 108.76ZM374.148 406.988C374.148 411.112 371.948 414.926 368.375 416.987L283.614 465.922C302.37 480.4 327.428 486.272 352.081 479.667C386.848 470.35 409.91 439.142 410.396 404.85V317.594C410.396 314.958 408.967 312.501 406.686 311.183L374.148 292.396V406.988ZM251.77 415.736C248.2 417.798 243.798 417.798 240.225 415.736L155.466 366.801C152.307 390.285 159.749 414.92 177.797 432.969H177.794C203.246 458.417 241.803 462.784 271.745 446.06L347.315 402.431C349.6 401.113 351.012 398.647 351.012 396.011V358.441L251.77 415.736ZM368.459 220.543C366.178 219.225 363.333 219.234 361.052 220.552L328.514 239.339L427.756 296.634C431.33 298.696 433.529 302.51 433.529 306.634V404.505C455.446 395.501 473.061 376.736 479.666 352.083C488.98 317.319 473.485 281.741 444.029 264.172L368.459 220.543ZM177.234 206.261C155.317 215.265 137.703 234.031 131.098 258.683C121.784 293.447 137.278 329.026 166.734 346.593L242.304 390.223C244.586 391.541 247.429 391.533 249.711 390.215L282.249 371.428L183.008 314.132C179.435 312.069 177.234 308.257 177.234 304.133V206.261ZM259.749 279.037V331.73L305.382 358.075L351.015 331.73V279.037L305.382 252.692L259.749 279.037ZM327.15 144.844C308.393 130.367 283.335 124.495 258.682 131.1C223.916 140.416 200.854 171.625 200.367 205.916V293.173C200.368 295.809 201.797 298.266 204.079 299.584L236.616 318.37V203.777C236.616 199.654 238.816 195.84 242.389 193.779L327.15 144.844ZM432.97 177.798C407.517 152.348 368.961 147.981 339.018 164.705L263.448 208.335C261.164 209.653 259.752 212.12 259.752 214.755V252.326L358.993 195.029C362.563 192.967 366.966 192.967 370.539 195.029L455.297 243.966C458.458 220.482 451.015 195.847 432.967 177.798H432.97Z',
+      };
+      function icon(k) {
+        if (k === 'codex') {
+          // OpenAI Codex brand mark: https://openai.com/brand/ (Codex logo pack).
+          return (
+            '<svg class="i" aria-hidden="true" style="color:var(--blue);fill:currentColor;stroke:none" viewBox="100 100 411 411">' +
+            '<path fill-rule="evenodd" d="' +
+            paths.codex +
+            '"/></svg>'
+          );
+        }
+        const content =
+          k === 'claude'
+            ? Array.from(
+                { length: 12 },
+                (_, i) => '<path transform="rotate(' + (i * 30 + 10) + ' 12 12)" d="M12 2v10"/>',
+              ).join('')
+            : '<path d="' + (paths[k] || paths.pc) + '"/>';
+        return (
+          '<svg class="i" aria-hidden="true" style="' +
+          (k === 'claude' ? 'color:var(--coral);stroke-width:2.4' : '') +
+          '" viewBox="0 0 24 24">' +
+          content +
+          '</svg>'
+        );
+      }
+      document.querySelectorAll('[data-i]').forEach((n) => (n.outerHTML = icon(n.dataset.i)));
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+      const names = {
+        codex: 'Codex',
+        claude: 'Claude',
+        window: 'Окно ПК',
+        type: 'Клавиатура',
+        desktop: 'Claude Desktop',
+      };
+      const states = {
+        done: 'Готово',
+        running: 'В работе',
+        queued: 'В очереди',
+        transcribing: 'Распознавание',
+        approve: 'Разрешение',
+        confirm: 'Подтверждение',
+        cancelled: 'Отменено',
+        error: 'Ошибка',
+      };
+      const active = (j) => !['done', 'error', 'cancelled'].includes(j.state);
+      const waiting = (j) => ['confirm', 'approve'].includes(j.state);
+      const fm = (t) => new Date(t * 1000).toLocaleTimeString('ru-RU', { hour12: false });
+      const dur = (n) =>
+        n < 60 ? Math.max(0, Math.round(n)) + ' с' : Math.floor(n / 60) + ' мин ' + Math.floor(n % 60) + ' с';
+      const jobs = () => data.jobs || [],
+        current = () => jobs().find((j) => j.id === selected);
+      const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+      let data = {},
+        ctl = null,
+        connected = false,
+        demo = false,
+        agent = 'codex',
+        selected = '',
+        follow = true,
+        proc = false,
+        busy = false;
+      let token = sessionStorage.getItem('m5v1-token') || localStorage.getItem('m5v1-token') || '';
+      const drafts = new Map();
+      let draftOwner = agent;
+      function put(id, html) {
+        const el = $(id);
+        if (el._last === html) return;
+        const focus = el.contains(document.activeElement) ? document.activeElement?.dataset?.id : null;
+        el._last = html;
+        el.innerHTML = html;
+        if (focus)
+          Array.from(el.querySelectorAll('[data-id]'))
+            .find((n) => n.dataset.id === focus)
+            ?.focus({ preventScroll: true });
+      }
+      function label(id, text, cls) {
+        $(id).textContent = text;
+        $(id).className = 'led ' + cls;
+      }
+      function toast(text) {
+        $('toast').hidden = false;
+        $('toast').textContent = text;
+        clearTimeout(toast.timer);
+        toast.timer = setTimeout(() => ($('toast').hidden = true), 5000);
+      }
+      function modal(title, body) {
+        $('modalTitle').textContent = title;
+        $('modalBody').innerHTML = body;
+        if (!$('modal').open) $('modal').showModal();
+      }
+      $('close').onclick = () => $('modal').close();
+      $('modal').onclick = (e) => {
+        if (e.target === $('modal') && e.target.getBoundingClientRect().left > e.clientX) $('modal').close();
+      };
 
-  // ---- bridge manager: stop / start / autostart (http://localhost:8764, this PC only) ----
-  var LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
-  var ctlPort = "8764", ctl = null, ctlBusy = false;
-  function ctlBase() { return location.port === ctlPort ? "" : "http://127.0.0.1:" + ctlPort; }
-  function toast(msg) { var t = $("toast"); t.textContent = msg; t.style.display = "block"; clearTimeout(toast.h); toast.h = setTimeout(function () { t.style.display = "none"; }, 6000); }
-  function ctlPost(path, body) {
-    return fetch(ctlBase() + path, { method: "POST", headers: { "Content-Type": "application/json", "X-M5-Control": "1" }, body: JSON.stringify(body || {}) })
-      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || r.status); return d; }); });
-  }
-  function drawCtl() {
-    var s = ctl ? ctl.bridge : "", btn = $("power-btn"), sw = $("auto-sw");
-    $("ctl").hidden = !ctl; $("ctl-note").hidden = !!ctl || !LOCAL;
-    if (!ctl) {
-      $("ctl-note").textContent = "Кнопки «Стоп/Старт» и «Автозапуск» работают через менеджер моста: запустите tools\\install_autostart.ps1";
-      $("stopped").classList.remove("show");
-      return;
-    }
-    btn.disabled = s === "starting" || s === "stopping" || ctlBusy;
-    btn.textContent = s === "starting" ? "Запускаю…" : s === "stopping" ? "Останавливаю…" : s === "running" ? "Остановить" : "Запустить";
-    btn.className = s === "running" ? "stop" : s === "stopped" ? "go" : "";
-    $("restart-btn").disabled = s !== "running" || ctlBusy;
-    sw.classList.toggle("on", ctl.autostart === true);
-    sw.setAttribute("aria-checked", ctl.autostart === true ? "true" : "false");
-    sw.title = ctl.autostart == null ? "Автозапуск не установлен: включите, чтобы мост запускался при входе в Windows"
-                                     : "Запускать мост при входе в Windows (задача «m5bridge» в Планировщике заданий)";
-    var down = !demo && (s === "stopped" || s === "starting");
-    $("stopped").classList.toggle("show", down);
-    $("stopped").querySelector("b").textContent = s === "starting" ? "Мост запускается…" : "Мост остановлен";
-    $("start-big").hidden = s !== "stopped";
-    if (down) { $("link-dot").className = "dot off"; $("link-text").textContent = s === "starting" ? "мост запускается…" : "мост остановлен"; if (!demo) Swarm.set("off"); }
-    if (ctl.error && ctl.error !== drawCtl.lastErr) toast(ctl.error);
-    drawCtl.lastErr = ctl.error;
-  }
-  function pollCtl() {
-    if (!LOCAL) return;
-    fetch(ctlBase() + "/control/status", { cache: "no-store" }).then(function (r) { if (!r.ok) throw 0; return r.json(); })
-      .then(function (d) { ctl = d; drawCtl(); }).catch(function () { ctl = null; drawCtl(); });
-  }
-  function power() {
-    if (!ctl) return;
-    if (ctl.bridge === "running" && !confirm("Остановить мост? Cardputer не будет получать ответы, пока мост не запустят снова.")) return;
-    ctlBusy = true; drawCtl();
-    ctlPost(ctl.bridge === "running" ? "/control/stop" : "/control/start").then(function (d) { ctl = d; })
-      .catch(function (e) { toast("Не получилось: " + e.message); }).then(function () { ctlBusy = false; drawCtl(); });
-  }
-  $("power-btn").onclick = power;
-  $("start-big").onclick = power;
-  $("restart-btn").onclick = function () {
-    ctlBusy = true; drawCtl();
-    ctlPost("/control/restart").then(function (d) { ctl = d; }).catch(function (e) { toast("Не получилось: " + e.message); })
-      .then(function () { ctlBusy = false; drawCtl(); });
-  };
-  function toggleAuto() {
-    if (!ctl) return;
-    var sw = $("auto-sw"); sw.classList.add("wait");
-    ctlPost("/control/autostart", { enabled: ctl.autostart !== true }).then(function (d) { ctl.autostart = d.autostart; })
-      .catch(function (e) { toast("Автозапуск не изменён: " + e.message); }).then(function () { sw.classList.remove("wait"); drawCtl(); });
-  }
-  $("auto-sw").onclick = toggleAuto;
-  $("auto-sw").onkeydown = function (e) { if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggleAuto(); } };
-
-  // ---- pulses: a dot travelling along a link --------------------------------
-  function pulse(linkId, reverse, color, dur) {
-    var path = $(linkId); if (!path) return;
-    var len = path.getTotalLength(), dot = document.createElementNS(svgns, "circle");
-    dot.setAttribute("r", 7); dot.setAttribute("fill", color || "#eaf6ff");
-    dot.style.filter = "drop-shadow(0 0 8px " + (color || "#36e4ff") + ")";
-    $("pulses").appendChild(dot);
-    var t0 = performance.now(), d = dur || 900;
-    (function step(now) {
-      var p = Math.min(1, (now - t0) / d), e = p < .5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-      var pt = path.getPointAtLength(len * (reverse ? 1 - e : e));
-      dot.setAttribute("cx", pt.x); dot.setAttribute("cy", pt.y);
-      if (p < 1) requestAnimationFrame(step); else dot.remove();
-    })(t0);
-  }
-  function chain(steps) { // [[link, reverse, color, dur], ...] one after another
-    var delay = 0;
-    steps.forEach(function (s) { setTimeout(function () { pulse(s[0], s[1], s[2], s[3]); }, delay); delay += (s[3] || 900) * 0.8; });
-  }
-  function flash(nodeId, cls, ms) {
-    var n = $(nodeId); if (!n) return;
-    n.classList.add(cls); setTimeout(function () { n.classList.remove(cls); }, ms || 1400);
-  }
-
-  // ---- drawing the state ---------------------------------------------------
-  function setHot(target, on) {
-    ["claude", "codex", "window", "pc"].forEach(function (k) {
-      $("n-" + k).classList.toggle("hot", on && k === target);
-      $("l-" + k).classList.toggle("hot", on && k === target);
-    });
-    $("n-bridge").classList.toggle("busy", !!on);
-  }
-  function showNow(job) {
-    current = job;
-    var text = job.transcript || (job.state === "transcribing" ? "…" : "");
-    $("now-cmd").textContent = text ? "«" + text + "»" : "…";
-    $("now-meta").innerHTML = '<span class="chip">' + (MODE_RU[job.mode] || job.mode) + '</span><span class="chip ' + job.state + '">' + (STATE_RU[job.state] || job.state) + "</span>";
-    var box = $("steps"), have = box.children.length, steps = job.steps || [];
-    if (box.dataset.job !== job.id) { box.innerHTML = ""; have = 0; box.dataset.job = job.id; }
-    for (var i = have; i < steps.length; i++) { var d = document.createElement("div"); d.textContent = steps[i]; d.title = steps[i]; box.appendChild(d); }
-    box.scrollTop = box.scrollHeight;
-    $("ask").textContent = job.state === "approve" ? "? Разрешить: " + job.approval + "  (Enter / A / Esc на Cardputer)" :
-                           job.state === "confirm" ? "Cardputer ждёт Enter, чтобы выполнить голосовую команду" : "";
-    $("reply").textContent = job.state === "done" ? job.reply : job.state === "error" ? "Ошибка: " + job.error : "";
-    $("stage-status").textContent = STATE_RU[job.state] ? (MODE_RU[job.mode] || "") + " · " + STATE_RU[job.state] : "";
-  }
-  function onJob(job) {
-    var target = MODE[job.mode] || "claude", prev = seen[job.id];
-    if (!prev) {                       // a new command arrived from the device
-      chain([["l-dev", false, "#ffc56b", 800]]);
-      flash("n-dev", "hot", 1000);
-      setTimeout(Swarm.inject, 650);
-      prev = seen[job.id] = { state: "", steps: 0 };
-    }
-    var running = job.state === "running" || job.state === "approve";
-    if (job.state !== prev.state) {
-      if (job.state === "running" && prev.state !== "approve") chain([["l-" + target, false, "#36e4ff", 900]]);
-      if (job.state === "approve") flash("n-" + target, "ask", 4000);
-      if (job.state === "confirm") flash("n-dev", "ask", 4000);
-      if (job.state === "done") { chain([["l-" + target, true, "#3dff9a", 800], ["l-dev", true, "#3dff9a", 800]]); flash("n-dev", "ok", 1800); flash("n-" + target, "ok", 1400); Swarm.flash("ok", 1400); }
-      if (job.state === "error") { flash("n-bridge", "bad", 1800); Swarm.flash("bad", 1800); }
-    }
-    var n = (job.steps || []).length;
-    if (n > prev.steps && running) { Swarm.burst(4); }
-    if (n > prev.steps && running) { for (var i = prev.steps; i < n; i++) setTimeout(function () { pulse("l-" + target, true, "#a8e3f2", 700); }, (i - prev.steps) * 250); }
-    prev.state = job.state; prev.steps = Math.max(prev.steps, job.step_count || n);
-    return running || job.state === "transcribing" || job.state === "confirm" ? target : null;
-  }
-  function ago(t, now) { var s = Math.max(0, Math.round(now - t)); return s < 60 ? s + " с" : s < 3600 ? Math.round(s / 60) + " мин" : Math.round(s / 3600) + " ч"; }
-  function render(data) {
-    $("bridge-name").textContent = data.version ? data.name + " · v" + data.version : data.name;
-    if (data.control_port) ctlPort = String(data.control_port);
-    var dev = data.device || {}, online = !!dev.online;
-    $("dev-dot").className = "dot " + (online ? "on" : "off");
-    $("dev-text").textContent = online ? "Cardputer: на связи" + (dev.ip ? " · " + dev.ip : "") :
-      dev.t ? "Cardputer: не в сети · был " + ago(dev.seen || dev.t, data.now) + " назад" : "Cardputer: не подключался";
-    $("n-dev").classList.toggle("off", !online); $("l-dev").classList.toggle("off", !online);
-    $("dev-sub").textContent = online ? "на связи · голос · текст" : dev.t ? "не в сети" : "не подключался";
-    $("window-sub").textContent = data.window ? data.window.slice(0, 26) : "окно ПК";
-    var jobs = (data.jobs || []).slice().sort(function (a, b) { return a.created - b.created; });
-    var active = null;
-    jobs.forEach(function (j) { var t = onJob(j); if (t) active = j; });
-    var last = jobs[jobs.length - 1];
-    var shown = active || last;
-    if (shown) showNow(shown);
-    var tgt = active ? MODE[active.mode] || "claude" : null;
-    setHot(tgt, !!active);
-    var st = active ? active.state : "";
-    Swarm.set(st === "running" ? "run" : st === "approve" ? "ask" : st === "transcribing" ? "listen" : st === "confirm" ? "confirm" : "idle",
-              st === "running" ? { id: "l-" + tgt, col: Swarm.colors.cyan } : st === "transcribing" ? { id: "l-dev", col: Swarm.colors.warm } : null);
-    $("hist").innerHTML = jobs.slice().reverse().map(function (j) {
-      var esc = function (s) { return String(s || "").replace(/[&<>]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]; }); };
-      return "<tr><td class=t>" + ago(j.created, data.now) + "</td><td><span class=chip>" + esc(MODE_RU[j.mode] || j.mode) + "</span></td><td class=txt>" + esc(j.transcript) +
-             "</td><td><span class='chip " + j.state + "'>" + esc(STATE_RU[j.state] || j.state) + "</span></td><td class=rep>" + esc((j.reply || j.error || "").slice(0, 160)) + "</td></tr>";
-    }).join("") || "<tr><td colspan=5 class=empty>Пока пусто. Отправьте команду с Cardputer или нажмите «Демо».</td></tr>";
-  }
-
-  // ---- talking to the bridge -------------------------------------------------
-  function poll() {
-    if (demo) return;
-    var headers = token ? { Authorization: "Bearer " + token } : {};
-    fetch("/api/activity", { headers: headers, cache: "no-store" }).then(function (r) {
-      if (r.status === 401) { $("login").style.display = "block"; $("app").style.display = "none"; throw new Error("auth"); }
-      if (!r.ok) throw new Error(r.status);
-      return r.json();
-    }).then(function (data) {
-      $("login").style.display = "none"; $("app").style.display = "";
-      $("link-dot").className = "dot on"; $("link-text").textContent = "мост на связи";
-      render(data);
-    }).catch(function (e) {
-      if (String(e.message) !== "auth" && !(ctl && ctl.bridge !== "running")) { $("link-dot").className = "dot off"; $("link-text").textContent = "нет связи с мостом"; }
-      if (String(e.message) !== "auth" && !demo) Swarm.set("off");
-    });
-  }
-  $("token-save").onclick = function () { token = $("token").value.trim(); localStorage.setItem("m5v1-token", token); poll(); };
-
-  // ---- demo: the same drawing, fed by a script ------------------------------
-  var SCRIPT = [
-    { mode: "window", transcript: "Включи мою волну", steps: ["Окно: Chrome", "Яндекс Музыка: Моя волна ▶"], reply: "Готово: играет «Моя волна»." },
-    { mode: "codex", transcript: "Запусти Blender", steps: ["ищу Blender на компьютере", "Bash: start blender"], reply: "Blender открыт." },
-    { mode: "claude", transcript: "Проверь черновики в почте", steps: ["ToolSearch", "Gmail: list_drafts"], approval: "Gmail: list_drafts", reply: "В черновиках 2 письма." },
-    { mode: "claude", transcript: "Создай макет в Figma", steps: ["Figma: новый файл «Лендинг»", "заголовок, текст, кнопка", "Figma: экспорт ссылки"], reply: "Макет готов, ссылка на экране." },
-  ];
-  function runDemo() {
-    var now = Date.now() / 1000, jobs = [], k = 0, i = 0;
-    function frame(job) { render({ now: Date.now() / 1000, name: "демо", version: "", device: { t: Date.now() / 1000, ip: "192.168.137.79", online: true }, window: "chrome: Яндекс Музыка", jobs: jobs.slice() }); }
-    function next() {
-      if (!demo) return;
-      var s = SCRIPT[k % SCRIPT.length], id = "demo-" + (i++);
-      var job = { id: id, mode: s.mode, state: "transcribing", transcript: "", steps: [], step_count: 0, reply: "", error: "", approval: "", created: Date.now() / 1000 };
-      jobs.push(job); if (jobs.length > 8) jobs.shift(); k++;
-      var plan = [[600, function () { job.transcript = s.transcript; job.state = "confirm"; }],
-                  [1300, function () { job.state = "running"; }]];
-      s.steps.forEach(function (st, n) {
-        plan.push([900, function () { job.steps.push(st); job.step_count = job.steps.length; }]);
-        if (s.approval && n === 0) { plan.push([700, function () { job.state = "approve"; job.approval = s.approval; }]); plan.push([1800, function () { job.state = "running"; job.approval = ""; }]); }
+      // Map geometry follows the real node bounds, including the expanded view.
+      const canvas = $('net'),
+        ctx = canvas.getContext('2d');
+      let w,
+        h,
+        x,
+        y,
+        r,
+        ports,
+        paused = matchMedia('(prefers-reduced-motion: reduce)').matches,
+        lastFrame = 0;
+      function resize() {
+        const box = canvas.getBoundingClientRect(),
+          plane = $('plane').getBoundingClientRect(),
+          d = Math.min(devicePixelRatio || 1, 2);
+        w = box.width;
+        h = box.height;
+        canvas.width = w * d;
+        canvas.height = h * d;
+        ctx.setTransform(d, 0, 0, d, 0, 0);
+        x = w * 0.48;
+        y = plane.top - box.top + plane.height * 0.47;
+        r = Math.min(w * 0.147, plane.height * 0.35, 260);
+        $('coreLabel').style.setProperty('--orbit', Math.round(r * 1.12 - plane.height * 0.03 + 5) + 'px');
+        ports = ['deviceArt', 'n-codex', 'n-claude'].map((id, i) => {
+          const p = $(id).getBoundingClientRect();
+          return [(i ? p.left : p.right) - box.left + (i ? -2 : 4), p.top - box.top + p.height / 2];
+        });
+        draw(performance.now());
+      }
+      function dot(a, b, r, color) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(a, b, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      function halo(a, b, r, col) {
+        const g = ctx.createRadialGradient(a, b, 0, a, b, r);
+        g.addColorStop(0, col);
+        g.addColorStop(1, 'transparent');
+        ctx.fillStyle = g;
+        ctx.fillRect(a - r, b - r, 2 * r, 2 * r);
+      }
+      // Keep the 3D topology stable: resizing or a status poll must not reshuffle the swarm.
+      function makeSwarm(count) {
+        let seed = 11;
+        const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+        const nodes = Array.from({ length: count }, (_, i) => {
+          const v = 1 - (2 * (i + 0.5)) / count,
+            angle = i * 2.399963;
+          const radius = i % 4 === 0 ? 0.25 + random() * 0.45 : 0.78 + random() * 0.3;
+          const ring = Math.sqrt(1 - v * v) * radius;
+          const x = Math.cos(angle) * ring,
+            y = v * radius,
+            z = Math.sin(angle) * ring;
+          return {
+            x,
+            y,
+            z,
+            size: 0.8 + random() ** 3 * 1.65,
+            links: [],
+          };
+        });
+        const edges = [];
+        for (const a of nodes) {
+          const distance = (b) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2;
+          const near = nodes
+            .slice()
+            .sort((b, c) => distance(b) - distance(c))
+            .slice(1, 5);
+          for (const b of near) {
+            if (a.links.includes(b)) continue;
+            a.links.push(b);
+            b.links.push(a);
+            edges.push([a, b]);
+          }
+        }
+        return { nodes, edges };
+      }
+      const swarm = makeSwarm(200);
+      // Cable sockets stay fixed while the rim rotates behind them.
+      const sockets = [
+        [-1, 0],
+        [0.94, -0.34],
+        [0.94, 0.34],
+        [0, 0],
+      ];
+      let rotation = 0,
+        pulseKey;
+      function projectSwarm() {
+        const c = Math.cos(rotation),
+          s = Math.sin(rotation);
+        for (const n of swarm.nodes) {
+          const z = n.z * c - n.x * s;
+          const scale = (r * 0.91 * 3.4) / (3.4 + z);
+          n.px = x + (n.x * c + n.z * s) * scale;
+          n.py = y + n.y * scale;
+          n.depth = (1 - z) * 0.5;
+        }
+      }
+      // Pick the nearest neuron only when a pulse starts, so it travels continuously.
+      function startPulse(source) {
+        const [u, v] = sockets[source];
+        const distance = (n) => (n.px - x - u * r) ** 2 + (n.py - y - v * r) ** 2;
+        const root = swarm.nodes.reduce((a, b) => (distance(a) < distance(b) ? a : b));
+        for (const n of swarm.nodes) n.hop = Infinity;
+        root.hop = 0;
+        const queue = [root];
+        for (const a of queue)
+          for (const b of a.links) {
+            if (b.hop !== Infinity) continue;
+            b.hop = a.hop + 1;
+            queue.push(b);
+          }
+      }
+      function drawRim(color) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(-rotation);
+        const tau = Math.PI * 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.1, 0, tau);
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = color + '60';
+        ctx.stroke();
+        // A short index arc makes the rotation legible even on a small screen.
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.1, -tau / 4, -tau / 4 + tau / 16);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = color + 'ce';
+        ctx.stroke();
+        dot(0, -r * 1.1, 2.2, color);
+        ctx.lineWidth = 1;
+        const ticks = r < 75 ? 48 : 96;
+        for (let i = 0; i < ticks; i++) {
+          const major = i % (ticks / 12) === 0;
+          ctx.beginPath();
+          ctx.moveTo(0, r * 1.075);
+          ctx.lineTo(0, r * (major ? 1.022 : 1.053));
+          ctx.strokeStyle = color + (major ? 'a8' : '57');
+          ctx.stroke();
+          ctx.rotate(tau / ticks);
+        }
+        ctx.restore();
+      }
+      const colors = {
+        idle: '#52ddff',
+        running: '#52e0fa',
+        transcribing: '#b5a2ff',
+        confirm: '#ffcb69',
+        approve: '#ffcb69',
+        queued: '#8eabbc',
+        done: '#54eabb',
+        error: '#ff7287',
+        cancelled: '#9daabd',
+        offline: '#708a9c',
+      };
+      // Normalized strokes built out of luminous junctions. Add new state symbols here.
+      const marks = {
+        done: [
+          [
+            [-0.43, 0],
+            [-0.13, 0.29],
+            [0.45, -0.3],
+          ],
+        ],
+        error: [
+          [
+            [-0.31, -0.31],
+            [0.31, 0.31],
+          ],
+          [
+            [-0.31, 0.31],
+            [0.31, -0.31],
+          ],
+        ],
+        cancelled: [
+          [
+            [-0.28, -0.28],
+            [0.28, -0.28],
+            [0.28, 0.28],
+            [-0.28, 0.28],
+            [-0.28, -0.28],
+          ],
+        ],
+        approve: [
+          [
+            [0, -0.39],
+            [0, 0.1],
+          ],
+          [[0, 0.34]],
+        ],
+        confirm: [
+          [
+            [-0.24, -0.34],
+            [-0.24, 0.34],
+          ],
+          [
+            [0.24, -0.34],
+            [0.24, 0.34],
+          ],
+        ],
+        transcribing: [0.13, 0.26, 0.4, 0.21, 0.33, 0.15, 0.08].map((h, i) => [
+          [(i - 3) * 0.125, -h],
+          [(i - 3) * 0.125, h],
+        ]),
+      };
+      function drawMark(lines, color) {
+        halo(x, y, r * 0.77, '#04131ff5');
+        halo(x, y, r * 0.66, '#04131ff5');
+        ctx.save();
+        ctx.lineJoin = ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(2, r * 0.036);
+        ctx.strokeStyle = color;
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 9;
+        for (const points of lines) {
+          ctx.beginPath();
+          for (const [u, v] of points) ctx.lineTo(x + r * u, y + r * v);
+          ctx.stroke();
+          for (const [u, v] of points) dot(x + r * u, y + r * v, Math.max(1.7, r * 0.028), '#efffff');
+        }
+        ctx.restore();
+      }
+      const portOf = (j) => (j.mode === 'codex' ? 1 : j.mode === 'claude' ? 2 : 3);
+      const isWorking = (j) => j.state === 'running' || j.state === 'transcribing';
+      let frameId = 0,
+        endTimer,
+        coreKey = '',
+        lastJobs,
+        lastDemo,
+        result = null,
+        signalStart = 0;
+      let core = { state: 'offline', working: [], routes: [], source: 3 };
+      function drawLinks(elapsed, color, moving) {
+        ports.forEach(([a, b], i) => {
+          const [u, v] = sockets[i],
+            sx = x + u * r * 1.1,
+            sy = y + v * r * 1.1;
+          const dx = a - sx,
+            dy = b - sy;
+          const on = connected && (i ? data.agents?.[i === 1 ? 'codex' : 'claude'] : data.device?.online);
+          const live = core.routes.includes(i);
+          const base = i === 2 ? '#ff9b76' : '#52e0fa';
+          const col = live ? (core.state === 'running' ? base : color) : base;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.bezierCurveTo(sx + dx * 0.6, sy, a - dx * 0.6, b, a, b);
+          ctx.lineWidth = live ? 1.9 : 1;
+          ctx.strokeStyle = live ? col + 'ca' : on ? base + '66' : '#314550';
+          ctx.stroke();
+          dot(sx, sy, live ? 3 : 2, on || live ? col : '#4a6575');
+          if (live && moving) {
+            // Input travels to the core, replies travel back to the originating device.
+            const progress = result
+              ? Math.min(1, Math.max(0, (elapsed - (i ? 0 : 0.65)) / 0.62))
+              : (elapsed * 0.72) % 1;
+            const u = Boolean(i) !== Boolean(result) ? progress : 1 - progress;
+            const px = sx + dx * (1.8 * u - 2.4 * u * u + 1.6 * u * u * u),
+              py = sy + dy * (3 * u * u - 2 * u * u * u);
+            if (progress > 0 && progress < 1) {
+              halo(px, py, 12, col);
+              dot(px, py, 2.4, '#efffff');
+            }
+          }
+          dot(a, b, 3.8, on || live ? col : '#4a6575');
+          dot(a, b, 2, '#08101a');
+        });
+      }
+      function draw(now) {
+        if (!r) return;
+        const elapsed = Math.max(0, (now - signalStart) / 1000);
+        const moving = !paused && (core.working.length > 0 || !!result);
+        const color = colors[core.state] || colors.idle;
+        ctx.clearRect(0, 0, w, h);
+        projectSwarm();
+        drawRim(color);
+        drawLinks(elapsed, color, moving);
+        const unit = Math.max(0.65, Math.min(1.65, r / 109));
+        const pulse = signalStart + Math.floor(elapsed / 2.6) * 2600;
+        if (moving && pulse !== pulseKey) {
+          pulseKey = pulse;
+          startPulse(core.source);
+        }
+        const wave = result ? (elapsed - 0.35) * 10 : (elapsed % 2.6) * 6;
+        halo(x, y, r * 1.35, color + '23');
+        for (const n of swarm.nodes) {
+          n.fire = moving ? Math.max(0, 1 - Math.abs(wave - n.hop) * 0.87) : 0;
+        }
+        for (const [a, b] of swarm.edges) {
+          const depth = (a.depth + b.depth) / 2,
+            fire = Math.max(a.fire, b.fire);
+          ctx.lineWidth = (0.56 + depth * 0.72 + fire * 0.8) * unit;
+          ctx.globalAlpha = Math.min(1, 0.11 + 0.35 * depth + fire * 0.5);
+          ctx.strokeStyle = color;
+          ctx.beginPath();
+          ctx.moveTo(a.px, a.py);
+          ctx.lineTo(b.px, b.py);
+          ctx.stroke();
+          if (fire > 0 && a.hop !== b.hop) {
+            const u = (wave - a.hop) / (b.hop - a.hop);
+            if (u > 0 && u < 1)
+              dot(a.px + (b.px - a.px) * u, a.py + (b.py - a.py) * u, 1.5 * unit, '#ffffff');
+          }
+        }
+        for (const n of swarm.nodes) {
+          const size = (n.size * (0.64 + n.depth * 0.94) + n.fire * 1.5) * unit;
+          ctx.globalAlpha = Math.min(1, 0.35 + n.depth * 0.8 + n.fire);
+          if (size > unit) {
+            const alpha = ctx.globalAlpha;
+            ctx.globalAlpha *= Math.min(1, (size / unit - 1) * 1.5);
+            halo(n.px, n.py, size * 4.8, color + '82');
+            ctx.globalAlpha = alpha;
+          }
+          dot(n.px, n.py, size, color);
+          if (size > 1.5 * unit) {
+            ctx.globalAlpha *= Math.min(1, (size / unit - 1.5) * 2);
+            dot(n.px, n.py, size * 0.56, '#ecffff');
+          }
+        }
+        ctx.globalAlpha = 1;
+        if (marks[core.state]) drawMark(marks[core.state], color);
+      }
+      function animate(now) {
+        frameId = 0;
+        if (paused || document.hidden || !connected) return;
+        const activeSignal = core.working.length || result;
+        if (now - lastFrame >= (activeSignal ? 33 : 65)) {
+          // One turn in two minutes at rest. Never catch up after a hidden tab or pause.
+          rotation += (Math.min(100, now - lastFrame) * Math.PI) / (activeSignal ? 30000 : 60000);
+          lastFrame = now;
+          draw(now);
+        }
+        frameId = requestAnimationFrame(animate);
+      }
+      // Only new completions get a return signal. Loading saved history never replays it.
+      function syncCore(force = false) {
+        const list = connected ? jobs() : [];
+        const pending = list.filter(active);
+        const working = pending.filter(isWorking);
+        const chatActive = connected && !demo && data.chat_active;
+        $('openChat').textContent = chatActive ? 'Чат · ' + chatActive : 'Чат';
+        if (chatActive && !pending.length) working.push({ id: 'chat', state: 'running', source: 'panel' });
+        const focus = pending.find(waiting) || working[0] || pending[0];
+        const finished =
+          connected &&
+          lastJobs &&
+          lastDemo === demo &&
+          list.find(
+            (j) =>
+              !active(j) &&
+              (lastJobs.get(j.id)?.open || (!lastJobs.has(j.id) && j.finished && data.now - j.finished < 3)),
+          );
+        const previous = lastJobs?.get(focus?.id);
+        if (!connected || lastDemo !== demo || focus || finished) {
+          clearTimeout(endTimer);
+          result = null;
+          if (!focus && finished) {
+            result = finished;
+            endTimer = setTimeout(() => {
+              result = null;
+              syncCore();
+            }, 2500);
+          }
+        }
+        lastJobs = connected
+          ? new Map(list.map((j) => [j.id, { open: active(j), steps: j.step_count }]))
+          : null;
+        lastDemo = demo;
+        const job = focus || result;
+        const state = !connected ? 'offline' : job?.state || 'idle';
+        const routes = [];
+        for (const j of result ? [result] : pending) {
+          if (j.state === 'queued') continue;
+          if (j.source !== 'panel') routes.push(0);
+          if (j.state !== 'transcribing' && j.state !== 'confirm') routes.push(portOf(j));
+        }
+        const signal = [demo, job?.id, state, job?.step_count, working.map((j) => j.id), routes].join('/');
+        const key = [signal, paused, !!data.device?.online, !!data.agents?.codex, !!data.agents?.claude].join(
+          ':',
+        );
+        if (!force && key === coreKey) return;
+        coreKey = key;
+        let source = core.source;
+        if (signal !== core.signal) {
+          signalStart = performance.now();
+          source =
+            job && (result || previous?.steps < job.step_count)
+              ? portOf(job)
+              : job && job.source !== 'panel'
+                ? 0
+                : 3;
+        }
+        core = { state, working, routes, source, signal };
+        const label = $('coreLabel');
+        label.textContent =
+          state === 'offline'
+            ? 'OFFLINE'
+            : state === 'idle'
+              ? 'M5 CORE'
+              : state === 'running'
+                ? job.id === 'chat' ? 'ЧАТ' : job.step_count
+                  ? 'ШАГ ' + job.step_count
+                  : 'В РАБОТЕ'
+                : state === 'confirm'
+                  ? 'ПОДТВЕРДИТЕ'
+                  : state === 'approve'
+                    ? 'НУЖЕН ОТВЕТ'
+                    : states[state]?.toUpperCase();
+        label.style.color = state === 'idle' ? '' : colors[state];
+        cancelAnimationFrame(frameId);
+        frameId = 0;
+        draw(performance.now());
+        if (!paused && !document.hidden && connected) {
+          lastFrame = performance.now();
+          frameId = requestAnimationFrame(animate);
+        }
+      }
+      document.addEventListener('visibilitychange', () => syncCore(true));
+      function motionLabel() {
+        $('motion').innerHTML = icon(paused ? 'play' : 'pause');
+        $('motion').ariaLabel = $('motion').title = paused
+          ? 'Включить вращение и импульсы'
+          : 'Остановить вращение и импульсы';
+      }
+      $('motion').onclick = () => {
+        paused = !paused;
+        motionLabel();
+        syncCore();
+      };
+      $('expand').onclick = () => {
+        const full = $('map').classList.toggle('full');
+        $('expand').innerHTML = icon(full ? 'close' : 'expand');
+        $('expand').ariaLabel = $('expand').title = full ? 'Свернуть карту' : 'Развернуть карту';
+      };
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && $('map').classList.contains('full')) $('expand').click();
       });
-      plan.push([900, function () { job.state = "done"; job.reply = s.reply; }]);
-      var t = 0;
-      plan.forEach(function (p) { t += p[0]; demoTimer = setTimeout(function () { if (!demo) return; p[1](); frame(); }, t); });
-      frame();
-      demoTimer = setTimeout(next, t + 2600);
-    }
-    next();
-  }
-  $("demo-btn").onclick = function () {
-    demo = !demo; this.classList.toggle("active", demo); this.textContent = demo ? "Демо: вкл" : "Демо";
-    seen = {}; $("steps").innerHTML = ""; $("steps").dataset.job = "";
-    if (demo) { $("link-dot").className = "dot on"; $("link-text").textContent = "демо-режим"; $("stopped").classList.remove("show"); runDemo(); } else { clearTimeout(demoTimer); poll(); pollCtl(); }
-  };
+      new ResizeObserver(resize).observe($('map'));
+      motionLabel();
 
-  poll(); pollCtl();
-  setInterval(poll, 700);
-  setInterval(pollCtl, 1500);
-})();
-</script>
-</body>
+      const authHeader = () => (token ? { Authorization: 'Bearer ' + token } : {});
+      function change(id, yes) {
+        $(id).classList.toggle('active', yes);
+        $(id).setAttribute('aria-pressed', String(yes));
+      }
+      function jobStatus(j) {
+        return '<span class="status ' + esc(j.state) + '">' + esc(states[j.state] || j.state) + '</span>';
+      }
+      function activity(a) {
+        if (!connected) return ['Нет связи', 'off'];
+        if (!data.agents?.[a]) return ['Недоступен', 'off'];
+        const related = jobs().filter((j) => j.mode === a && active(j));
+        if (related.some(waiting)) return ['Ждёт ответа', 'warning'];
+        return related.length || data.agents[a].busy ? ['В работе', 'running'] : ['Готов', 'online'];
+      }
+      function select(a, j, auto = false) {
+        agent = a;
+        selected = j?.id || '';
+        follow = auto;
+        $('feed').scrollTop = 0;
+        render();
+      }
+      function renderList() {
+        $('total').textContent = jobs().length;
+        $('filter').hidden = proc;
+        change('procTab', proc);
+        change('jobsTab', !proc);
+        if (proc) {
+          const lines = [
+            ['pc', 'M5 Bridge', data.pid, connected ? 'Запущен' : 'Нет связи', null],
+            ...Object.entries(data.agents || {}).map(([m, a]) => [
+              m,
+              names[m],
+              a.pid,
+              activity(m)[0],
+              jobs().find((j) => j.mode === m && active(j) && j.state !== 'queued'),
+            ]),
+          ];
+          put(
+            'list',
+            lines
+              .map(
+                ([k, name, pid, state, j]) =>
+                  '<div class="process">' +
+                  icon(k) +
+                  '<div class="grow"><b>' +
+                  esc(name) +
+                  '</b><div class="sub cut">' +
+                  esc((connected && j?.transcript) || state) +
+                  '</div></div><span class="mono">' +
+                  (pid && connected ? 'PID ' + esc(pid) : '—') +
+                  '</span>' +
+                  (k === 'pc'
+                    ? '<button class="btn" data-settings>Управление</button>'
+                    : '<button class="btn" data-agent="' +
+                      esc(k) +
+                      '">' +
+                      (j ? 'К задаче' : 'Консоль') +
+                      '</button>') +
+                  '</div>',
+              )
+              .join(''),
+          );
+          return;
+        }
+        const f = $('filter').value;
+        const ls = jobs().filter(
+          (j) => f === 'all' || (f === 'active' ? active(j) : f === 'wait' ? waiting(j) : f === j.state),
+        );
+        if (!ls.length) {
+          put(
+            'list',
+            '<div class="empty">' +
+              icon('list') +
+              (jobs().length ? 'Нет задач с таким статусом' : 'Здесь появятся команды с пульта и панели') +
+              '</div>',
+          );
+          return;
+        }
+        put(
+          'list',
+          '<div class="labels"><span>Время</span><span>Агент</span><span>Задача</span><span>Статус</span></div>' +
+            ls
+              .map(
+                (j) =>
+                  '<button class="job ' +
+                  (j.id === selected ? 'active' : '') +
+                  '" data-id="' +
+                  esc(j.id) +
+                  '" aria-pressed="' +
+                  (j.id === selected) +
+                  '"><time title="' +
+                  esc(new Date(j.created * 1000).toLocaleString('ru-RU')) +
+                  '">' +
+                  fm(j.created) +
+                  '</time><span class="row">' +
+                  icon(j.mode) +
+                  esc(names[j.mode]) +
+                  '</span><span class="cut" title="' +
+                  esc(j.transcript) +
+                  '">' +
+                  esc(j.transcript || 'Голосовая команда') +
+                  '</span>' +
+                  jobStatus(j) +
+                  icon('right') +
+                  '</button>',
+              )
+              .join(''),
+        );
+      }
+      function entry(symbol, title, content, t) {
+        return (
+          '<div class="entry"><div class="icon">' +
+          icon(symbol) +
+          '</div><div class="grow"><div class="row">' +
+          esc(title) +
+          (t ? '<time>' + fm(t) + '</time>' : '') +
+          '</div>' +
+          content +
+          '</div></div>'
+        );
+      }
+      const button = (id, text, k = '', style = '') =>
+        '<button class="btn ' + style + '" data-do="' + id + '">' + (k ? icon(k) : '') + text + '</button>';
+      function renderConsole() {
+        if (!demo && draftOwner !== agent) {
+          drafts.set(draftOwner, $('prompt').value);
+          draftOwner = agent;
+          $('prompt').value = drafts.get(agent) || '';
+        }
+        const a = data.agents?.[agent],
+          j = current(),
+          name = names[agent] || 'ПК';
+        put('avatar', icon(agent));
+        $('agentName').textContent = name;
+        label(
+          'agentState',
+          ...(a || ['codex', 'claude'].includes(agent)
+            ? activity(agent)
+            : [data.window || 'Управление ПК', 'off']),
+        );
+        $('session').hidden = $('new').hidden = $('cmd').hidden = !['codex', 'claude'].includes(agent);
+        $('sid').textContent = a?.session ? 'Сессия  ·  ' + a.session.slice(0, 8) : 'Выбрать сессию';
+        $('session').disabled = $('new').disabled =
+          !a || !connected || busy || demo || jobs().some((k) => k.mode === agent && active(k));
+        $('prompt').placeholder = 'Задача для ' + name + '…';
+        $('send').disabled = !a || !connected || busy || demo;
+        $('prompt').disabled = demo || !a;
+        $('hint').textContent = demo
+          ? 'Демо · команды отключены'
+          : a?.busy
+            ? 'Отправить в очередь'
+            : !a
+              ? 'Агент недоступен'
+              : 'Enter — отправить';
+        const access = {
+          'danger-full-access': 'Полный доступ к ПК',
+          'workspace-write': 'Запись в рабочую папку',
+          'read-only': 'Только чтение',
+          acceptEdits: 'Редактирование файлов',
+          default: 'Стандартные права',
+        };
+        put('access', a?.access ? icon('shield') + esc(access[a.access] || a.access) : '');
+        let feed = '',
+          actions = '';
+        if (j) {
+          const src = { panel: 'Панель', voice: 'Голос', text: 'Текст' }[j.source] || 'Команда';
+          feed = entry(
+            j.source === 'voice' ? 'mic' : 'user',
+            src,
+            '<div class="msg">' + esc(j.transcript || 'Распознаю речь…') + '</div>',
+            j.created,
+          );
+          const more = j.steps?.length
+            ? '<details ' +
+              (active(j) ? 'open' : '') +
+              '><summary>Шаги агента · ' +
+              j.step_count +
+              '</summary><pre>' +
+              (j.step_count > j.steps.length ? '…\n' : '') +
+              esc(j.steps.join('\n')) +
+              '</pre></details>'
+            : '';
+          const answer =
+            j.error || j.approval || j.reply || (j.state === 'confirm' ? 'Выполнить голосовую команду?' : '');
+          const duration = j.finished
+            ? ' · ' + dur(j.finished - j.created)
+            : active(j)
+              ? ' · <span id="elapsed"></span>'
+              : '';
+          feed += entry(
+            agent,
+            name,
+            jobStatus(j) +
+              '<span class="sub">' +
+              duration +
+              (active(j) && j.state !== 'queued' && a?.pid ? ' · PID ' + esc(a.pid) : '') +
+              '</span>' +
+              more +
+              (answer ? '<div class="msg">' + esc(answer) + '</div>' : ''),
+            j.finished,
+          );
+          if (j.session && j.session !== a?.session)
+            feed += '<p class="sub">Другая сессия · ' + esc(j.session.slice(0, 8)) + '</p>';
+          if (active(j) && connected && !demo) {
+            if (j.state === 'confirm') actions += button('confirm', 'Выполнить', '', 'primary');
+            if (j.state === 'approve')
+              actions += button('approve', 'Разрешить', '', 'primary') + button('deny', 'Запретить');
+            actions += button('cancel', j.state === 'running' ? 'Остановить' : 'Отменить', 'stop', 'danger');
+          } else if (!active(j)) {
+            if (j.reply || j.error) actions += button('copy', 'Копировать', 'copy');
+            if (a && j.transcript && !demo) actions += button('edit', 'Повторить', 'retry');
+          }
+        } else {
+          feed =
+            '<div class="empty">' +
+            icon('terminal') +
+            '<strong>' +
+            (connected ? 'Ожидание команды' : 'Нет связи с мостом') +
+            '</strong><span>' +
+            (connected
+              ? 'Отправьте задачу с Cardputer или из консоли'
+              : 'Проверьте состояние моста в настройках') +
+            '</span></div>';
+        }
+        const pane = $('feed'),
+          same = pane.dataset.job === j?.id;
+        const opened = same ? pane.querySelector('details')?.open : undefined;
+        const justFinished = same && pane.dataset.active === 'true' && !active(j);
+        const bottom = same && pane.scrollHeight - pane.scrollTop - pane.clientHeight < 12;
+        put('feed', feed);
+        put('actions', actions);
+        pane.dataset.job = j?.id || '';
+        pane.dataset.active = String(!!j && active(j));
+        if ($('elapsed')) $('elapsed').textContent = dur(data.now - j.created);
+        const details = pane.querySelector('details');
+        if (details) details.open = justFinished && bottom ? false : (opened ?? active(j));
+        if (!same) pane.scrollTop = 0;
+        else if (bottom && justFinished) {
+          const reply = pane.querySelector('.entry:last-of-type .msg');
+          pane.scrollTop = reply ? Math.max(0, reply.offsetTop - 60) : 0;
+        } else if (bottom && active(j)) pane.scrollTop = pane.scrollHeight;
+        $('actions')
+          .querySelectorAll('button')
+          .forEach((b) => (b.disabled = busy));
+        $('follow').style.color = follow ? 'var(--blue)' : 'var(--dim)';
+        $('follow').setAttribute('aria-pressed', String(follow));
+      }
+      function render() {
+        $('bridgeText').textContent = demo
+          ? 'Демо'
+          : connected
+            ? 'Мост активен'
+            : ctl?.bridge === 'starting'
+              ? 'Запуск…'
+              : 'Нет связи';
+        $('bridge').className = 'led ' + (demo ? 'warning' : connected ? 'good' : 'off');
+        $('hostName').textContent = data.name || '—';
+        const dev = data.device || {},
+          on = connected && dev.online;
+        label('devState', on ? 'На связи' : 'Не в сети', on ? 'good' : 'off');
+        $('addr').textContent = dev.ip || 'Нет подключения';
+        $('edgeinfo').textContent = data.pid ? 'PID ' + data.pid : '';
+        $('version').textContent = data.version ? 'v' + data.version : '';
+        for (const key of ['claude', 'codex']) {
+          label('s-' + key, ...activity(key));
+          $('n-' + key).classList.toggle('selected', agent === key);
+          $('n-' + key).setAttribute('aria-pressed', String(agent === key));
+        }
+        syncCore();
+        renderList();
+        renderConsole();
+      }
+      function receive(d) {
+        connected = true;
+        data = d;
+        const first = jobs()[0];
+        if (follow) {
+          const j =
+            jobs().find(waiting) ||
+            jobs().find((k) => active(k) && k.state !== 'queued') ||
+            jobs().find(active) ||
+            first;
+          if (j && j.id !== selected) {
+            agent = j.mode;
+            selected = j.id;
+            $('feed').scrollTop = 0;
+          }
+        } else if (selected && !current()) selected = '';
+        render();
+      }
+      $('follow').onclick = () => {
+        follow = !follow;
+        receiveIfLive();
+      };
+      function receiveIfLive() {
+        if (connected) receive(data);
+        else render();
+      }
+      $('jobsTab').onclick = () => {
+        proc = false;
+        renderList();
+      };
+      $('procTab').onclick = () => {
+        proc = true;
+        renderList();
+      };
+      $('filter').onchange = renderList;
+      document.querySelector('main').addEventListener('click', (e) => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (b.hasAttribute('data-settings')) return settings();
+        if (b.dataset.agent || b.dataset.id) {
+          const a = b.dataset.agent,
+            ls = jobs().filter((j) => j.mode === a);
+          const job = a
+            ? ls.find(waiting) || ls.find((k) => active(k) && k.state !== 'queued') || ls[0]
+            : jobs().find((j) => j.id === b.dataset.id);
+          select(a || job.mode, job);
+          if ($('map').classList.contains('full')) $('expand').click();
+          if (innerWidth <= 940) $('console').scrollIntoView({ block: 'start' });
+        }
+      });
+
+      const ctlBase = () =>
+        location.port === String(data.control_port || 8764)
+          ? ''
+          : 'http://127.0.0.1:' + (data.control_port || 8764);
+      let polling = false,
+        epoch = 0;
+      async function poll() {
+        if (demo || polling) return;
+        polling = true;
+        const during = epoch;
+        try {
+          const res = await fetch('/api/activity', {
+            headers: authHeader(),
+            cache: 'no-store',
+            signal: AbortSignal.timeout(6000),
+          });
+          if (demo || during !== epoch) return;
+          if (res.status === 401 && !$('modal').open) login();
+          if (!res.ok) throw Error();
+          const d = await res.json();
+          if (!demo && during === epoch) receive(d);
+        } catch {
+          if (!demo && during === epoch) {
+            connected = false;
+            render();
+          }
+        } finally {
+          polling = false;
+        }
+      }
+      function login(next) {
+        modal(
+          'Доступ к мосту',
+          '<form id="login"><p>Для управления нужен токен из <code>bridge/config.toml</code>, раздел <code>[server]</code>. Он сохранится в этой вкладке.</p><input type="password" id="secret" placeholder="Токен моста" aria-label="Токен моста" required autocomplete="off"><p class="error" id="bad"></p><button class="btn primary">Подключить</button></form>',
+        );
+        $('secret').focus();
+        $('login').onsubmit = async (e) => {
+          e.preventDefault();
+          const key = $('secret').value.trim(),
+            field = $('bad');
+          try {
+            const r = await fetch('/api/status', {
+              headers: { Authorization: 'Bearer ' + key, 'X-M5-Dashboard': '1' },
+            });
+            if (!r.ok) throw Error(r.status === 401 ? 'Неверный токен' : 'Мост недоступен');
+            if (!field.isConnected || !$('modal').open) return;
+            token = key;
+            sessionStorage.setItem('m5v1-token', key);
+            $('secret').value = '';
+            $('modal').close();
+            if (next) next();
+            else poll();
+          } catch (err) {
+            field.textContent = err.message;
+          }
+        };
+      }
+      function authorize(next) {
+        if (demo || !connected || busy) return;
+        if (location.port === String(data.control_port)) {
+          const addr = new URL(location.href);
+          addr.port = data.port || 8765;
+          modal(
+            'Управление задачами',
+            '<p>Откройте панель на порту моста, чтобы отправлять команды агентам.</p><button class="btn primary" id="direct">Перейти к мосту</button>',
+          );
+          $('direct').onclick = () => location.assign(addr);
+          return;
+        }
+        if (!token) login(next);
+        else next();
+      }
+      async function request(path, body, ok) {
+        if (busy || demo) return;
+        busy = true;
+        renderConsole();
+        try {
+          const response = await fetch('/api/' + path, {
+            method: body ? 'POST' : 'GET',
+            headers: { ...authHeader(), 'Content-Type': 'application/json', 'X-M5-Dashboard': '1' },
+            body: body ? JSON.stringify(body) : undefined,
+            signal: AbortSignal.timeout(10000),
+          });
+          if (response.status === 401) {
+            token = '';
+            sessionStorage.removeItem('m5v1-token');
+            localStorage.removeItem('m5v1-token');
+            login();
+            return;
+          }
+          if (!response.ok) throw Error((await response.text()).slice(0, 200));
+          const result = await response.json();
+          epoch++;
+          ok?.(result);
+        } catch (e) {
+          toast('Не удалось выполнить действие. ' + e.message);
+        } finally {
+          busy = false;
+          renderConsole();
+          poll();
+        }
+      }
+      function ask(title, text, yes, fn, danger = false) {
+        modal(
+          title,
+          '<p>' +
+            esc(text) +
+            '</p><div class="row"><button id="back" class="btn">Назад</button><button class="btn ' +
+            (danger ? 'danger' : 'primary') +
+            '" id="accept">' +
+            esc(yes) +
+            '</button></div>',
+        );
+        $('back').onclick = () => $('modal').close();
+        $('accept').onclick = () => {
+          $('modal').close();
+          fn();
+        };
+      }
+      $('actions').onclick = async (e) => {
+        const op = e.target.closest('button')?.dataset.do,
+          j = current();
+        if (!op || !j) return;
+        if (op === 'copy') {
+          try {
+            await navigator.clipboard.writeText(j.reply || j.error);
+            toast('Скопировано');
+          } catch {
+            toast('Браузер заблокировал копирование. Выделите текст ответа.');
+          }
+          return;
+        }
+        if (op === 'edit') {
+          follow = false;
+          renderConsole();
+          $('prompt').value = j.transcript;
+          $('prompt').focus();
+          return;
+        }
+        const run = () =>
+          authorize(() =>
+            request('jobs/' + encodeURIComponent(j.id) + '/' + (op === 'deny' ? 'approve' : op), {
+              allow: op === 'approve',
+              approval_id: j.approval_id,
+            }),
+          );
+        if (op === 'cancel')
+          ask('Отменить задачу?', j.transcript || 'Голосовая команда', 'Отменить задачу', run, true);
+        else run();
+      };
+      $('prompt').oninput = () => {
+        if (follow) {
+          follow = false;
+          renderConsole();
+        }
+      };
+      $('prompt').onkeydown = (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+          e.preventDefault();
+          $('cmd').requestSubmit();
+        }
+      };
+      $('cmd').onsubmit = (e) => {
+        e.preventDefault();
+        const text = $('prompt').value.trim(),
+          mode = agent;
+        if (!text || !data.agents?.[mode] || busy) return;
+        authorize(() =>
+          request('text', { text, mode }, (d) => {
+            if (agent !== mode) {
+              if (drafts.get(mode)?.trim() === text) drafts.delete(mode);
+              return;
+            }
+            if ($('prompt').value.trim() === text) $('prompt').value = '';
+            selected = d.job;
+            follow = false;
+            proc = false;
+            $('filter').value = 'all';
+            $('list').scrollTop = 0;
+          }),
+        );
+      };
+      function sessionChange(mode, body) {
+        request('sessions/select?agent=' + mode, body, () => {
+          if (agent !== mode) return;
+          selected = body.new ? '' : jobs().find((j) => j.mode === mode && j.session === body.id)?.id || '';
+          follow = false;
+          toast(body.new ? 'Новая сессия начнётся со следующей команды' : 'Сессия выбрана');
+        });
+      }
+      $('new').onclick = () => {
+        const a = agent;
+        ask(
+          'Новая сессия ' + names[a] + '?',
+          'Смена сессии действует и для Cardputer. Прошлую можно выбрать в списке.',
+          'Создать',
+          () => authorize(() => sessionChange(a, { new: true })),
+        );
+      };
+      $('session').onclick = () => {
+        const a = agent;
+        authorize(() =>
+          request('sessions?agent=' + a, null, (d) => {
+            modal(
+              'Сессии ' + names[a],
+              '<p>Выбор действует для панели и Cardputer.</p>' +
+                (d.sessions
+                  .map(
+                    (s, i) =>
+                      '<button class="item" data-index="' +
+                      i +
+                      '"><span>' +
+                      esc(s.title || s.id) +
+                      '</span><span class="mono ' +
+                      (s.current ? 'good' : '') +
+                      '">' +
+                      esc(s.id.slice(0, 8)) +
+                      '</span></button>',
+                  )
+                  .join('') || '<p>Нет сохранённых сессий</p>'),
+            );
+            $('modalBody')
+              .querySelectorAll('[data-index]')
+              .forEach(
+                (b) =>
+                  (b.onclick = () => {
+                    $('modal').close();
+                    sessionChange(a, { id: d.sessions[b.dataset.index].id });
+                  }),
+              );
+          }),
+        );
+      };
+      async function readCtl() {
+        if (!local || demo) return;
+        try {
+          const res = await fetch(ctlBase() + '/control/status', {
+            cache: 'no-store',
+            signal: AbortSignal.timeout(5000),
+          });
+          if (res.ok) ctl = await res.json();
+          else ctl = null;
+        } catch {
+          ctl = null;
+        }
+      }
+      async function control(action, body = {}) {
+        if (!local || demo) return;
+        try {
+          const res = await fetch(ctlBase() + '/control/' + action, {
+            method: 'POST',
+            headers: { 'X-M5-Control': '1', 'Content-Type': 'application/json' },
+            body: JSON.stringify(body),
+          });
+          const d = await res.json();
+          if (!res.ok) throw Error(d.error || res.status);
+          ctl = d;
+          toast(action === 'autostart' ? 'Настройка сохранена' : 'Команда передана менеджеру моста');
+          poll();
+        } catch (e) {
+          toast(e.message);
+        }
+      }
+      async function settings() {
+        if (demo) {
+          toast('Управление отключено в деморежиме');
+          return;
+        }
+        await readCtl();
+        if (demo) return;
+        const on = ctl?.bridge === 'running',
+          ready = on || ctl?.bridge === 'stopped';
+        modal(
+          'Управление мостом',
+          '<p>' +
+            esc(data.name || 'M5 Bridge') +
+            ' · ' +
+            esc(ctl?.pid ? 'PID ' + ctl.pid : connected ? 'Подключён' : 'Нет соединения') +
+            '</p>' +
+            '<div class="item"><span>Доступ к задачам</span><button class="btn" id="auth">' +
+            icon('key') +
+            (token ? 'Отключить' : 'Ввести токен') +
+            '</button></div>' +
+            (ctl
+              ? '<div class="item"><span>Автозапуск Windows</span><button class="btn" id="auto">' +
+                (ctl.autostart ? 'Выключить' : 'Включить') +
+                '</button></div>' +
+                '<div class="item">' +
+                (ready
+                  ? '<button class="btn" id="restart">' +
+                    icon('retry') +
+                    'Перезапустить</button><button id="power" class="btn ' +
+                    (on ? 'danger' : 'primary') +
+                    '">' +
+                    (on ? 'Остановить' : 'Запустить') +
+                    '</button>'
+                  : 'Изменение состояния…') +
+                '</div>'
+              : '<p>Запуск и остановка доступны через локальный менеджер на ПК.</p>'),
+        );
+        $('auth').onclick = () => {
+          $('modal').close();
+          if (!token) {
+            login();
+            return;
+          }
+          token = '';
+          sessionStorage.removeItem('m5v1-token');
+          localStorage.removeItem('m5v1-token');
+          poll();
+          toast('Токен удалён из браузера');
+        };
+        if (!ctl) return;
+        $('auto').onclick = () => {
+          $('modal').close();
+          control('autostart', { enabled: !ctl.autostart });
+        };
+        if (!ready) return;
+        const stop = (op) =>
+          ask(
+            op === 'restart' ? 'Перезапустить мост?' : 'Остановить мост?',
+            'Все активные задачи будут прерваны.',
+            'Продолжить',
+            () => control(op),
+            true,
+          );
+        $('restart').onclick = () => stop('restart');
+        $('power').onclick = () => {
+          if (on) stop('stop');
+          else {
+            $('modal').close();
+            control('start');
+          }
+        };
+      }
+      $('settings').onclick = settings;
+      let previous, demoStarted;
+      function demoFrame() {
+        const now = Date.now() / 1000,
+          phase = (now - demoStarted) % 16;
+        const complete = phase >= 12;
+        const j = {
+          id: 'demo1',
+          mode: 'codex',
+          state: complete ? 'done' : 'running',
+          source: 'voice',
+          transcript: 'Проверь сборку прошивки Cardputer',
+          created: now - phase,
+          steps: ['Проверка platformio.ini', 'Сборка cardputer-adv', 'Проверка размера прошивки'].slice(
+            0,
+            Math.floor(phase / 4) + 1,
+          ),
+          reply: complete ? 'Сборка завершена. Образ firmware.bin готов.' : '',
+          finished: complete ? now - phase + 12 : null,
+        };
+        j.step_count = j.steps.length;
+        receive({
+          name: 'Демо',
+          now,
+          device: { online: true, ip: '192.0.2.5' },
+          agents: { codex: { busy: !complete, session: 'demo-001' }, claude: { busy: false } },
+          jobs: [
+            j,
+            {
+              id: 'demo2',
+              mode: 'claude',
+              state: 'done',
+              transcript: 'Проверь подключение к мосту',
+              created: now - phase - 52,
+              finished: now - phase - 46,
+              reply: 'Связь установлена.',
+              steps: [],
+              step_count: 0,
+            },
+          ],
+        });
+      }
+      $('demo').onclick = () => {
+        if (busy) return;
+        demo = !demo;
+        epoch++;
+        $('demo').classList.toggle('on', demo);
+        $('demo').innerHTML = icon(demo ? 'close' : 'play') + (demo ? 'Выйти' : 'Демо');
+        if (demo) {
+          demoStarted = Date.now() / 1000;
+          previous = {
+            data,
+            selected,
+            agent,
+            follow,
+            connected,
+            proc,
+            filter: $('filter').value,
+            draft: $('prompt').value,
+          };
+          follow = true;
+          selected = '';
+          proc = false;
+          $('filter').value = 'all';
+          $('prompt').value = '';
+          demoFrame();
+        } else {
+          ({ data, selected, agent, follow, connected, proc } = previous);
+          $('filter').value = previous.filter;
+          $('prompt').value = previous.draft;
+          render();
+          poll();
+        }
+      };
+      function tick() {
+        $('clock').textContent = fm(Date.now() / 1000);
+        if (demo) demoFrame();
+        else poll();
+      }
+      tick();
+      setInterval(tick, 1000);
+      readCtl();
+      setInterval(readCtl, 6000);
+    </script>
+  </body>
 </html>
