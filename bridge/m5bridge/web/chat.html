@@ -5,18 +5,116 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Чат · M5 Bridge</title>
     <link rel="icon" href="data:," />
+    <script>
+      // Apply before first paint, including the offline CORE page.
+      function applyTheme() {
+        const theme = localStorage.getItem('m5-theme') === 'light' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = theme;
+        document
+          .querySelectorAll('[data-theme-choice]')
+          .forEach((b) => b.setAttribute('aria-pressed', b.dataset.themeChoice === theme));
+        window.dispatchEvent(new Event('themechange'));
+      }
+      applyTheme();
+      window.addEventListener('pageshow', applyTheme);
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'm5-theme' || !e.key) applyTheme();
+      });
+      document.addEventListener('click', (e) => {
+        const choice = e.target.closest('[data-theme-choice]');
+        if (!choice) return;
+        localStorage.setItem('m5-theme', choice.dataset.themeChoice);
+        applyTheme();
+      });
+    </script>
     <style>
       :root {
         color-scheme: dark;
         --bg: #060a0e;
         --panel: #0b1118;
         --edge: #20303b;
-        --text: #e9f4f8;
-        --dim: #93a9b8;
-        --blue: #52e0fa;
-        --mint: #54eabb;
-        --bad: #ff9775;
+        --text: #becdd6;
+        --dim: #8fa5b5;
+        --blue: #6ad0e4;
+        --mint: #63d6b3;
+        --field: #080e14;
+        --hover: #172b38;
+        --selected: #122c38;
+        --accent-edge: #305566;
+        --border: #304553;
+        --placeholder: #8095a6;
+        --inverse: #061916;
+        --raised: #0e1923;
+        --soft: #0c151d;
+        --bubble: #12232e;
+        --scrim: #02070bc9;
+        --shadow: #0005;
+        --toast: #173446;
+        --positive: #10322b;
+        --bad: #f7997d;
+        --mintHover: #83e2c6;
+        --wash: #0b35414a;
+        --header: #0b111899;
         --mono: Consolas, monospace;
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+        --bg: #eef3f7;
+        --panel: #fafcfe;
+        --edge: #d1dfe7;
+        --text: #364e60;
+        --dim: #566d7c;
+        --blue: #076782;
+        --mint: #086c58;
+        --field: #ffffff;
+        --hover: #e8f1f6;
+        --selected: #dcf1f7;
+        --accent-edge: #9ac6d5;
+        --border: #b8ccd7;
+        --placeholder: #637787;
+        --inverse: #f7fffd;
+        --raised: #ffffff;
+        --soft: #f3f7fa;
+        --bubble: #e4f0f7;
+        --scrim: #2035485c;
+        --shadow: #20354814;
+        --toast: #ffffff;
+        --positive: #def4eb;
+        --bad: #a83b23;
+        --mintHover: #085849;
+        --wash: #d2e6ef7a;
+        --header: #fafcfecc;
+      }
+
+      .theme-switch {
+        display: flex;
+        background: var(--field);
+        border: 1px solid var(--edge);
+        padding: 4px;
+        gap: 4px;
+        border-radius: 12px;
+      }
+      .theme-switch button {
+        color: var(--dim);
+        flex: 1;
+        margin: 0;
+        padding: 9px 10px;
+        font-size: 13px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        gap: 6px;
+      }
+      .theme-switch button:hover {
+        color: var(--text);
+        background: var(--hover);
+      }
+      .theme-switch button[aria-pressed='true'] {
+        color: var(--blue);
+        background: var(--selected);
+        border-color: var(--accent-edge);
+      }
+      :root {
+        accent-color: var(--blue);
       }
       * {
         box-sizing: border-box;
@@ -65,7 +163,7 @@
       button:hover,
       a:hover,
       .chosen {
-        background: #19303b;
+        background: var(--hover);
         color: var(--blue);
       }
       button:disabled {
@@ -78,7 +176,7 @@
         width: 100%;
         padding: 10px 12px;
         border: 1px solid var(--edge);
-        background: #080e14;
+        background: var(--field);
         border-radius: 9px;
       }
       textarea {
@@ -86,7 +184,7 @@
         display: block;
       }
       ::placeholder {
-        color: #8095a6;
+        color: var(--placeholder);
       }
       :focus-visible {
         outline: 1px solid var(--blue);
@@ -138,12 +236,12 @@
       }
       .primary {
         background: var(--mint);
-        color: #061916;
+        color: var(--inverse);
         font-weight: 650;
       }
       .primary:hover {
-        color: #00110d;
-        background: #85ffda;
+        color: var(--inverse);
+        background: var(--mintHover);
       }
       .border {
         border: 1px solid var(--edge);
@@ -197,11 +295,73 @@
         margin: 0 -6px;
         min-height: 80px;
       }
-      #sessions button {
-        width: 100%;
+      .session-row {
+        display: flex;
+        align-items: center;
+        border-radius: 10px;
+        margin: 2px 0;
+      }
+      .session-row:hover {
+        background: var(--hover);
+      }
+      .session-row.chosen {
+        background: var(--selected);
+      }
+      .session-row button:first-child {
+        flex: 1;
         justify-content: flex-start;
-        margin: 1px 0;
         padding: 11px 9px;
+      }
+      #sessions .more {
+        padding: 9px 8px;
+        margin-right: 2px;
+      }
+      #sessions .more:hover {
+        background: var(--field);
+      }
+      #sessions .more:hover svg {
+        color: var(--blue);
+      }
+      #sessionActions {
+        width: min(94vw, 390px);
+      }
+      #sessionActions h2 {
+        margin: 0;
+        font-size: 17px;
+      }
+      #sessionActions p {
+        overflow-wrap: anywhere;
+      }
+      #sessionActions .wide {
+        justify-content: flex-start;
+        margin: 2px 0;
+      }
+      #sessionActions .remove {
+        color: var(--inverse);
+        background: var(--bad);
+      }
+      #sessionActions .remove:hover {
+        filter: brightness(0.93);
+      }
+      #sessionActions .line button {
+        margin: 0;
+      }
+      .capability {
+        font-size: 12px;
+        color: var(--dim);
+        margin: 7px 0 2px;
+        display: flex;
+        gap: 7px;
+        align-items: center;
+      }
+      .capability svg {
+        width: 15px;
+        height: 15px;
+      }
+      #access {
+        margin: 12px 0 0;
+        font-size: 13px;
+        color: var(--blue);
       }
       #sessions svg {
         color: var(--dim);
@@ -215,21 +375,21 @@
       header {
         padding: 0 22px;
         border-bottom: 1px solid var(--edge);
-        background: #0b111899;
+        background: var(--header);
       }
       header strong {
         font-size: 16px;
       }
       #pin.chosen {
         color: var(--mint);
-        background: #10322b;
+        background: var(--positive);
       }
       #stream {
         overflow: auto;
         scrollbar-gutter: stable;
         flex: 1;
         position: relative;
-        background: radial-gradient(ellipse at 50% 40%, #0b35414a, transparent 65%);
+        background: radial-gradient(ellipse at 50% 40%, var(--wash), transparent 65%);
       }
       .center {
         max-width: 890px;
@@ -271,9 +431,9 @@
         margin-top: 18px;
       }
       .examples button {
-        color: #bcdae6;
+        color: var(--text);
         font-size: 13px;
-        background: #0b141b;
+        background: var(--soft);
       }
       .examples button:hover {
         border-color: var(--blue);
@@ -288,11 +448,11 @@
         padding: 16px 0;
         overflow-wrap: anywhere;
         line-height: 1.65;
-        font-size: 15px;
+        font-size: var(--message-size, 15px);
       }
       article.user {
-        background: #12232e;
-        border: 1px solid #203946;
+        background: var(--bubble);
+        border: 1px solid var(--edge);
         border-radius: 15px 15px 3px 15px;
         padding: 14px 18px;
         margin: 16px 0 10px auto;
@@ -321,11 +481,11 @@
         white-space: pre-wrap;
       }
       pre {
-        background: #090f16;
+        background: var(--soft);
         border: 1px solid var(--edge);
         padding: 14px;
         overflow: auto;
-        font: 14px/1.5 var(--mono);
+        font: 0.94em/1.5 var(--mono);
         border-radius: 8px;
       }
       footer {
@@ -335,13 +495,13 @@
       #composer {
         padding: 10px 12px;
         border-radius: 17px;
-        background: #0e1923;
-        border: 1px solid #334956;
-        box-shadow: 0 8px 35px #0004;
+        background: var(--raised);
+        border: 1px solid var(--border);
+        box-shadow: 0 8px 35px var(--shadow);
       }
       #composer:focus-within,
       body.drag #composer {
-        border-color: #4bc6cd;
+        border-color: var(--blue);
       }
       #input {
         padding: 6px;
@@ -361,7 +521,7 @@
       .chip {
         padding: 5px 9px;
         border-radius: 7px;
-        background: #182a36;
+        background: var(--bubble);
         font-size: 12px;
         max-width: 100%;
         overflow-wrap: anywhere;
@@ -380,7 +540,7 @@
       }
       #stop {
         background: var(--bad);
-        color: #160800;
+        color: var(--inverse);
       }
       #summary {
         font-size: 13px;
@@ -391,7 +551,7 @@
         padding: 13px;
         border: 1px solid var(--edge);
         border-radius: 13px;
-        background: #0d1822;
+        background: var(--raised);
         margin-bottom: 12px;
       }
       .card .line {
@@ -449,12 +609,12 @@
         color: var(--text);
         width: min(94vw, 470px);
         padding: 24px;
-        border: 1px solid #345060;
+        border: 1px solid var(--border);
         border-radius: 18px;
       }
       dialog::backdrop,
       #veil {
-        background: #02070bc9;
+        background: var(--scrim);
         backdrop-filter: blur(4px);
       }
       dialog .info {
@@ -463,6 +623,18 @@
       dialog button {
         margin-top: 8px;
       }
+      #preferences details {
+        padding: 12px 0;
+        border-top: 1px solid var(--edge);
+        font-size: 13px;
+      }
+      #preferences summary {
+        color: var(--blue);
+        cursor: pointer;
+      }
+      #preferences details p {
+        margin: 10px 0 0;
+      }
       #toast {
         position: fixed;
         top: 72px;
@@ -470,9 +642,9 @@
         left: 50%;
         transform: translateX(-50%);
         padding: 10px 18px;
-        background: #173446;
-        border: 1px solid #406070;
-        box-shadow: 0 4px 20px #0005;
+        background: var(--toast);
+        border: 1px solid var(--border);
+        box-shadow: 0 4px 20px var(--shadow);
         border-radius: 12px;
         z-index: 10;
         max-width: 90%;
@@ -553,6 +725,65 @@
         }
       }
       @media (prefers-reduced-motion: reduce) {
+        :root[data-theme='light'] {
+          color-scheme: light;
+          --bg: #eef3f7;
+          --panel: #fafcfe;
+          --edge: #d1dfe7;
+          --text: #364e60;
+          --dim: #566d7c;
+          --blue: #076782;
+          --mint: #086c58;
+          --field: #ffffff;
+          --hover: #e8f1f6;
+          --selected: #dcf1f7;
+          --accent-edge: #9ac6d5;
+          --border: #b8ccd7;
+          --placeholder: #637787;
+          --inverse: #f7fffd;
+          --raised: #ffffff;
+          --soft: #f3f7fa;
+          --bubble: #e4f0f7;
+          --scrim: #2035485c;
+          --shadow: #20354814;
+          --toast: #ffffff;
+          --positive: #def4eb;
+          --bad: #a83b23;
+          --mintHover: #085849;
+          --wash: #d2e6ef7a;
+          --header: #fafcfecc;
+        }
+
+        .theme-switch {
+          display: flex;
+          background: var(--field);
+          border: 1px solid var(--edge);
+          padding: 4px;
+          gap: 4px;
+          border-radius: 12px;
+        }
+        .theme-switch button {
+          color: var(--dim);
+          flex: 1;
+          margin: 0;
+          padding: 9px 10px;
+          font-size: 13px;
+          border: 1px solid transparent;
+          border-radius: 8px;
+          gap: 6px;
+        }
+        .theme-switch button:hover {
+          color: var(--text);
+          background: var(--hover);
+        }
+        .theme-switch button[aria-pressed='true'] {
+          color: var(--blue);
+          background: var(--selected);
+          border-color: var(--accent-edge);
+        }
+        :root {
+          accent-color: var(--blue);
+        }
         * {
           transition: none !important;
         }
@@ -572,7 +803,7 @@
       <button class="primary" id="new" data-icon="plus">Новый чат</button>
       <input type="search" id="search" placeholder="Поиск по чатам" aria-label="Поиск по чатам" />
       <div id="sessions"></div>
-      <button class="border" id="settings" data-icon="settings">Подключения</button>
+      <button class="border" id="settings" data-icon="settings">Настройки</button>
       <a class="muted" href="/" data-icon="back">Панель CORE</a>
     </aside>
     <main>
@@ -635,7 +866,7 @@
             />
             <button class="flat" data-icon="clip" id="attach" title="Добавить файлы до 16 МБ"></button>
             <button class="grow blue" id="summary" title="Настроить исполнителей"></button>
-            <small class="hide">Shift + Enter</small
+            <small class="hide" id="keyHint">Shift + Enter</small
             ><button class="primary" id="send" data-icon="send" title="Отправить"></button
             ><button id="stop" data-icon="stop" title="Остановить" hidden></button>
           </div>
@@ -659,12 +890,102 @@
         <div id="device"></div>
       </div>
     </aside>
+    <dialog id="sessionActions" aria-labelledby="sessionHeading">
+      <div class="line spread">
+        <h2 id="sessionHeading">Действия с чатом</h2>
+        <button id="closeActions" class="flat" data-icon="x" aria-label="Закрыть"></button>
+      </div>
+      <p class="muted" id="sessionName"></p>
+      <div id="actionList">
+        <button class="wide" id="favorite" data-icon="pin"></button>
+        <button class="wide" id="editChat" data-icon="edit">Переименовать</button>
+        <button class="wide" id="assignM5" data-icon="m5"></button>
+        <button class="wide warn" id="removeChat" data-icon="trash">Удалить</button>
+      </div>
+      <form id="sessionForm" hidden>
+        <input id="chatName" aria-label="Название чата" maxlength="100" autocomplete="off" required />
+        <p id="deleteWarning"></p>
+        <div class="line">
+          <button type="button" class="border grow" id="cancelAction">Отмена</button>
+          <button type="submit" class="grow" id="confirmAction"></button>
+        </div>
+      </form>
+      <div id="actionError" class="warn" role="alert"></div>
+    </dialog>
+    <dialog id="preferences">
+      <div class="line spread">
+        <h2>Настройки</h2>
+        <button class="flat" data-icon="x" aria-label="Закрыть" id="closePrefs"></button>
+      </div>
+      <p>Тема чата и панели CORE</p>
+      <div class="theme-switch" role="group" aria-label="Тема оформления">
+        <button type="button" data-theme-choice="dark">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z" /></svg
+          >Тёмная
+        </button>
+        <button type="button" data-theme-choice="light">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2" /></svg
+          >Светлая
+        </button>
+      </div>
+      <label
+        >Размер текста сообщений<select id="fontSize">
+          <option value="14">Мелкий · 14</option>
+          <option value="15">Обычный · 15</option>
+          <option value="17">Крупный · 17</option>
+          <option value="19">Очень крупный · 19</option>
+        </select></label
+      >
+      <label
+        >Отправлять сообщение<select id="sendKey">
+          <option value="enter">Enter</option>
+          <option value="ctrl">Ctrl + Enter</option>
+        </select></label
+      >
+      <p class="muted">Изменения сохраняются в этом браузере.</p>
+      <details>
+        <summary>Какие агенты могут работать на ПК?</summary>
+        <p>
+          <b>Панель CORE.</b> Для задач в папке проекта выберите Codex или Claude. Права показаны под полем
+          ввода.
+        </p>
+        <p><b>Codex CLI в чате.</b> Команды в режиме чтения во временной папке.</p>
+        <p><b>DeepSeek Harness.</b> Bash, PowerShell и файлы в пределах разрешений профиля.</p>
+        <p>
+          <b>Orca.</b> Мост передаёт задачу открытому агенту. Для работы в окнах нужен агент с инструментами
+          управления приложениями.
+        </p>
+        <p>
+          <b>LM Studio, Ollama, Unsloth и DeepSeek API.</b> Мост отправляет сообщения и вложения без доступа к
+          терминалу.
+        </p>
+      </details>
+      <button id="donePrefs" class="primary wide">Готово</button>
+    </dialog>
     <dialog id="connect">
       <div class="line spread">
         <h2>Подключения</h2>
         <button class="flat" id="closeDialog" data-icon="x" aria-label="Закрыть"></button>
       </div>
       <label>Сервис<select id="service"></select></label>
+      <p id="access"></p>
       <div id="apiFields">
         <label>Базовый адрес API<input id="url" type="url" placeholder="https://example.org/v1" /></label>
         <label>Ключ API<input id="key" type="password" autocomplete="off" /></label>
@@ -701,6 +1022,9 @@
         x: 'M6 6l12 12M6 18L18 6',
         back: 'M21 12H3m8-8-8 8 8 8',
         menu: 'M3 5h18M3 12h18M3 19h18',
+        more: 'M5 12h.2M12 12h.2M19 12h.2',
+        pin: 'M8 3h8m-7 0-1 8-3 3v1h14v-1l-3-3-1-8m-3 12v6',
+        terminal: 'M3 4h18v16H3zM7 9l3 3-3 3m6 0h4',
         edit: 'M15 5l4 4M4 20l5-1L21 7l-4-4L5 15z',
         trash: 'M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15M10 10v7m4-7v7',
         settings: 'M4 6h8m4 0h4M4 12h3m4 0h9M4 18h10m4 0h2M12 4v4M7 10v4m7 2v4',
@@ -723,7 +1047,9 @@
         s.innerHTML =
           '<path d="' +
           paths[name] +
-          '" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>';
+          '" stroke="currentColor" fill="none" stroke-width="' +
+          (name === 'more' ? 3 : 1.7) +
+          '" stroke-linecap="round" stroke-linejoin="round"/>';
         return s;
       }
       document.querySelectorAll('[data-icon]').forEach((e) => e.prepend(icon(e.dataset.icon)));
@@ -742,7 +1068,7 @@
       }
       function art() {
         let s =
-          '<defs><linearGradient id="wave"><stop stop-color="#297dff"/><stop offset=".48" stop-color="#34ccec"/><stop offset="1" stop-color="#65ffbb"/></linearGradient></defs>';
+          '<defs><linearGradient id="wave"><stop stop-color="#297dff"/><stop offset=".48" stop-color="var(--blue)"/><stop offset="1" stop-color="var(--mint)"/></linearGradient></defs>';
         for (let k = 0; k < 76; k++) {
           const a = (k * Math.PI) / 38;
           let d = '';
@@ -763,7 +1089,7 @@
         $('art').innerHTML =
           '<g transform="rotate(-16)">' +
           s +
-          '<ellipse rx="151" ry="81" stroke="#326182" stroke-dasharray="2 7"/><circle cx="151" r="3" fill="#52e0fa"/><circle cx="-151" r="2" fill="#54eabb"/></g><path transform="translate(-23 -17)" fill="#bff7fa" d="M0 30 9 5h8l5 13L34 5h11l-9 25h-8l5-14-13 14h-3l-5-14-5 14Z"/>';
+          '<ellipse rx="151" ry="81" stroke="#326182" stroke-dasharray="2 7"/><circle cx="151" r="3" fill="var(--blue)"/><circle cx="-151" r="2" fill="var(--mint)"/></g><path transform="translate(-23 -17)" fill="var(--blue)" d="M0 30 9 5h8l5 13L34 5h11l-9 25h-8l5-14-13 14h-3l-5-14-5 14Z"/>';
       }
       art();
       let token = sessionStorage.getItem('m5v1-token') || localStorage.getItem('m5v1-token') || '';
@@ -828,36 +1154,74 @@
       $('veil').onclick = () => drawer();
       document.querySelectorAll('.close').forEach((b) => (b.onclick = () => drawer()));
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') drawer();
+        if (e.key === 'Escape' && !document.querySelector('dialog[open]')) drawer();
       });
+      // List pins belong to this browser. The independent M5 assignment is shared by the bridge.
+      const favoritesKey = 'm5-favorites';
+      function favorites() {
+        try {
+          return new Set(JSON.parse(localStorage.getItem(favoritesKey) || '[]'));
+        } catch {
+          return new Set();
+        }
+      }
+      function setFavorite(sid, enabled) {
+        const ids = favorites();
+        if (enabled) ids.add(sid);
+        else ids.delete(sid);
+        localStorage.setItem(favoritesKey, JSON.stringify([...ids]));
+        sessions();
+      }
+      window.addEventListener('storage', (e) => {
+        if (e.key === favoritesKey || !e.key) sessions();
+      });
+      let sessionKey;
       function sessions() {
+        const saved = favorites();
+        const today = new Date().toDateString();
+        const key = JSON.stringify([state.chats, id, $('search').value, [...saved], today]);
+        if (key === sessionKey) return;
+        sessionKey = key;
         const root = $('sessions');
         root.replaceChildren();
-        const list = state.chats.filter((c) =>
-          c.title.toLowerCase().includes($('search').value.toLowerCase()),
-        );
+        const list = state.chats
+          .filter((c) => c.title.toLowerCase().includes($('search').value.toLowerCase()))
+          .sort((a, b) => Number(saved.has(b.id)) - Number(saved.has(a.id)));
         let prev = '';
         for (const c of list) {
-          const group =
-            new Date(c.updated * 1000).toDateString() === new Date().toDateString() ? 'Сегодня' : 'Ранее';
+          const group = saved.has(c.id)
+            ? 'Закреплённые'
+            : new Date(c.updated * 1000).toDateString() === today
+              ? 'Сегодня'
+              : 'Ранее';
           if (prev !== group) root.append(el('div', 'label', group));
           prev = group;
           const b = btn(
-            c.pinned ? 'm5' : 'chat',
+            c.pinned ? 'm5' : saved.has(c.id) ? 'pin' : 'chat',
             c.title,
             action(() => openChat(c.id)),
           );
-          b.classList.toggle('chosen', c.id === id);
+          const row = el('div', 'session-row');
+          row.classList.toggle('chosen', c.id === id);
+          if (c.id === id) b.setAttribute('aria-current', 'page');
           b.append(el('span', 'grow cut', c.title));
           if (c.active) b.append(el('span', 'mint', '●'));
-          root.append(b);
+          const more = btn('more', 'Действия с чатом «' + c.title + '»', () => chatActions(c.id));
+          more.classList.add('more');
+          more.setAttribute('aria-label', more.title);
+          more.setAttribute('aria-haspopup', 'dialog');
+          row.append(b, more);
+          root.append(row);
         }
         if (!list.length)
           root.append(
             el('p', 'muted', state.chats.length ? 'Ничего не найдено' : 'Здесь появятся ваши чаты'),
           );
         const pin = state.chats.find((c) => c.pinned);
+        const current = state.chats.find((c) => c.id === id);
+        if (current) $('title').textContent = current.title;
         $('pin').classList.toggle('chosen', !!pin && pin.id === id);
+        $('pin').title = pin?.id === id ? 'Отвязать от Cardputer' : 'Связать с Cardputer';
         $('device').textContent = pin
           ? 'Чат «' + pin.title + '». В CODEX наберите «m5 вопрос». Остальные сообщения идут в Codex.'
           : 'После первого сообщения нажмите M5, чтобы связать этот чат с пультом.';
@@ -876,6 +1240,27 @@
                 (m) => !targets.some((t, i) => i !== index && t.provider === pid && t.model === m),
               );
         return { provider: pid, url: p.url, model: model || '', role: '' };
+      }
+      function capabilities(pid) {
+        return (
+          {
+            codex: [
+              'Агент · только чтение',
+              'Codex CLI запускает команды в режиме чтения во временной папке. Изменение файлов и управление окнами в этом чате недоступны.',
+            ],
+            harness: [
+              'Агент · терминал и файлы',
+              'Возможны Bash, PowerShell и работа с файлами. Доступ зависит от разрешений профиля headless.',
+            ],
+            orca: [
+              'Агент · права сессии Orca',
+              'Доступ к терминалу, папкам и приложениям зависит от инструментов выбранного агента Orca.',
+            ],
+          }[pid] || [
+            'Чат · без доступа к ПК',
+            'Мост передаёт сообщения и вложения. Команды на ПК и управление окнами через этот канал не выполняются мостом.',
+          ]
+        );
       }
       function describe() {
         $('summary').replaceChildren(
@@ -974,7 +1359,11 @@
           );
           root.append(head, line);
           if (p.models.length) root.append(input);
-          root.append(role, link);
+          const [label, details] = capabilities(p.id);
+          const access = el('div', 'capability', label);
+          access.title = details;
+          access.prepend(icon(p.url === null ? 'terminal' : 'chat'));
+          root.append(access, role, link);
           $('targets').append(root);
         });
         $('add').disabled = targets.length >= 4;
@@ -996,10 +1385,37 @@
         fields();
         $('connect').showModal();
       }
-      $('settings').onclick = $('config').onclick = () => settings(targets[0]?.provider || 'lm');
+      function preferences() {
+        for (const key of ['fontSize', 'sendKey']) {
+          const field = $(key);
+          const val = localStorage.getItem('m5-' + key);
+          field.value = [...field.options].some((o) => o.value === val)
+            ? val
+            : key === 'fontSize'
+              ? '15'
+              : 'enter';
+        }
+        document.documentElement.style.setProperty('--message-size', $('fontSize').value + 'px');
+        $('keyHint').textContent = $('sendKey').value === 'ctrl' ? 'Ctrl + Enter' : 'Shift + Enter';
+      }
+      for (const key of ['fontSize', 'sendKey']) {
+        $(key).onchange = () => {
+          localStorage.setItem('m5-' + key, $(key).value);
+          preferences();
+        };
+      }
+      preferences();
+      window.addEventListener('storage', preferences);
+      $('settings').onclick = () => {
+        drawer();
+        $('preferences').showModal();
+      };
+      $('donePrefs').onclick = $('closePrefs').onclick = () => $('preferences').close();
+      $('config').onclick = () => settings(targets[0]?.provider || 'lm');
       $('closeDialog').onclick = () => $('connect').close();
       function fields() {
         const p = provider($('service').value);
+        $('access').textContent = capabilities(p.id)[1];
         $('url').value = p.url || '';
         $('key').value = '';
         $('key').placeholder = p.secured ? 'Ключ сохранён' : 'Если требуется';
@@ -1197,27 +1613,86 @@
         }
         await openChat('', true);
       });
-      $('rename').onclick = action(async () => {
-        const title = prompt('Название чата', $('title').textContent);
-        if (title?.trim()) {
-          state = await api('/rename', { id, title });
-          $('title').textContent = title;
-          sessions();
-        }
-      });
-      $('pin').onclick = action(async () => {
-        state = await api('/pin', { id });
+      async function assignDevice(sid) {
+        state = await api('/pin', { id: sid });
         sessions();
         notify($('device').textContent);
-      });
-      $('delete').onclick = action(async () => {
-        if (confirm('Удалить чат и все его вложения?')) {
-          const old = id;
-          state = await api('/delete', { id });
-          await openChat('');
-          drafts.delete(old);
+      }
+      function chatActions(sid, op = '') {
+        const c = state.chats.find((chat) => chat.id === sid);
+        if (!c) return;
+        const dialog = $('sessionActions');
+        const removing = op === 'delete';
+        const saved = favorites().has(sid);
+        $('sessionHeading').textContent = !op
+          ? 'Действия с чатом'
+          : removing
+            ? 'Удалить чат?'
+            : 'Переименовать чат';
+        $('sessionName').textContent = c.title;
+        $('sessionName').hidden = op === 'rename';
+        $('actionError').textContent = '';
+        $('actionList').hidden = !!op;
+        $('sessionForm').hidden = !op;
+        $('favorite').replaceChildren(icon('pin'), saved ? 'Открепить от списка' : 'Закрепить вверху');
+        $('assignM5').replaceChildren(icon('m5'), c.pinned ? 'Отвязать от Cardputer' : 'Связать с Cardputer');
+        $('removeChat').disabled = !!c.active;
+        $('removeChat').title = c.active ? 'Сначала остановите запрос' : '';
+        $('chatName').hidden = $('chatName').disabled = removing;
+        $('chatName').value = c.title;
+        $('deleteWarning').hidden = !removing;
+        $('deleteWarning').textContent =
+          'Сообщения и вложения будут удалены без возможности восстановления.' +
+          (c.pinned ? ' Связь с Cardputer будет снята.' : '');
+        $('confirmAction').className = removing ? 'grow remove' : 'grow primary';
+        $('confirmAction').textContent = removing ? 'Удалить' : 'Сохранить';
+        $('confirmAction').disabled = !!(removing && c.active);
+        $('closeActions').onclick = $('cancelAction').onclick = () => dialog.close();
+        $('favorite').onclick = () => {
+          setFavorite(sid, !saved);
+          dialog.close();
+        };
+        $('editChat').onclick = () => chatActions(sid, 'rename');
+        $('removeChat').onclick = () => chatActions(sid, 'delete');
+        $('assignM5').onclick = action(async () => {
+          dialog.close();
+          await assignDevice(sid);
+        });
+        $('sessionForm').onsubmit = async (e) => {
+          e.preventDefault();
+          if (!op || $('confirmAction').disabled) return;
+          const title = $('chatName').value.trim();
+          if (!removing && !title) {
+            $('actionError').textContent = 'Введите название чата';
+            return;
+          }
+          $('confirmAction').disabled = true;
+          try {
+            state = await api('/' + op, removing ? { id: sid } : { id: sid, title });
+            dialog.close();
+            if (removing) {
+              if (id === sid) await openChat('');
+              drafts.delete(sid);
+              setFavorite(sid, false);
+            }
+            sessions();
+          } catch (error) {
+            $('actionError').textContent = error.message;
+          } finally {
+            $('confirmAction').disabled = false;
+          }
+        };
+        if (!dialog.open) dialog.showModal();
+        if (op === 'rename') {
+          $('chatName').focus();
+          $('chatName').select();
+        } else if (removing) {
+          $('cancelAction').focus();
         }
-      });
+      }
+      $('rename').onclick = () => chatActions(id, 'rename');
+      $('pin').onclick = action(() => assignDevice(id));
+      $('delete').onclick = () => chatActions(id, 'delete');
       $('stop').onclick = action(async () => {
         await api('/stop', { id });
         await poll();
@@ -1320,7 +1795,12 @@
       }
       $('send').onclick = action(() => send());
       $('input').onkeydown = (e) => {
-        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+        if (
+          e.key === 'Enter' &&
+          !e.shiftKey &&
+          !e.isComposing &&
+          ($('sendKey').value === 'enter' || e.ctrlKey || e.metaKey)
+        ) {
           e.preventDefault();
           $('send').click();
         }

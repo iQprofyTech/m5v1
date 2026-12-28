@@ -5,22 +5,141 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>M5 Bridge · m5v1</title>
     <link rel="icon" href="data:," />
+    <script>
+      // Apply before first paint, including the offline CORE page.
+      function applyTheme() {
+        const theme = localStorage.getItem('m5-theme') === 'light' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = theme;
+        document
+          .querySelectorAll('[data-theme-choice]')
+          .forEach((b) => b.setAttribute('aria-pressed', b.dataset.themeChoice === theme));
+        window.dispatchEvent(new Event('themechange'));
+      }
+      applyTheme();
+      window.addEventListener('pageshow', applyTheme);
+      window.addEventListener('storage', (e) => {
+        if (e.key === 'm5-theme' || !e.key) applyTheme();
+      });
+      document.addEventListener('click', (e) => {
+        const choice = e.target.closest('[data-theme-choice]');
+        if (!choice) return;
+        localStorage.setItem('m5-theme', choice.dataset.themeChoice);
+        applyTheme();
+      });
+    </script>
     <style>
       :root {
         color-scheme: dark;
         --bg: #060a0e;
         --panel: #0b1118;
         --edge: #20303b;
+        --text: #becdd6;
+        --dim: #8fa5b5;
+        --blue: #6ad0e4;
+        --mint: #63d6b3;
+        --field: #080e14;
+        --hover: #172b38;
+        --selected: #122c38;
+        --accent-edge: #305566;
+        --border: #304553;
+        --placeholder: #8095a6;
+        --inverse: #061916;
+        --raised: #0e1923;
+        --soft: #0c151d;
+        --bubble: #12232e;
+        --scrim: #02070bc9;
+        --shadow: #0005;
+        --toast: #173446;
+        --positive: #10322b;
         --faint: #192630;
-        --text: #e9f4f8;
-        --dim: #8ea4b4;
-        --blue: #52e0fa;
-        --mint: #54eabb;
-        --coral: #ff9775;
-        --red: #ff7f8a;
-        --gold: #ffcd75;
+        --coral: #f7997d;
+        --red: #f6919b;
+        --gold: #e8bc78;
+        --sky: #0a2836;
+        --middle: #091620;
+        --outer: #091119;
+        --dots: #46637766;
+        --danger: #29171e;
+        --dangerEdge: #683943;
+        --alert: #392c19;
+        --alertEdge: #72542c;
+        --primaryHover: #92edff;
+        --overlay: #010407ef;
+        --node: #102f40;
+        --canvasLabel: #acdae4;
         --mono: Consolas, 'Courier New', monospace;
         --pad: clamp(16px, 2.1vw, 38px);
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+        --bg: #eef3f7;
+        --panel: #fafcfe;
+        --edge: #d1dfe7;
+        --text: #364e60;
+        --dim: #566d7c;
+        --blue: #076782;
+        --mint: #086c58;
+        --field: #ffffff;
+        --hover: #e8f1f6;
+        --selected: #dcf1f7;
+        --accent-edge: #9ac6d5;
+        --border: #b8ccd7;
+        --placeholder: #637787;
+        --inverse: #f7fffd;
+        --raised: #ffffff;
+        --soft: #f3f7fa;
+        --bubble: #e4f0f7;
+        --scrim: #2035485c;
+        --shadow: #20354814;
+        --toast: #ffffff;
+        --positive: #def4eb;
+        --faint: #dfe8ed;
+        --coral: #ab421d;
+        --red: #af2f44;
+        --gold: #87510c;
+        --sky: #cfeaf4;
+        --middle: #e9f4f9;
+        --outer: #f5f9fc;
+        --dots: #648ca24a;
+        --danger: #fcecef;
+        --dangerEdge: #e9bdc7;
+        --alert: #fcf3df;
+        --alertEdge: #e4c999;
+        --primaryHover: #05546c;
+        --overlay: #eef3f7ef;
+        --node: #dcf3fa;
+        --canvasLabel: #175671;
+      }
+
+      .theme-switch {
+        display: flex;
+        background: var(--field);
+        border: 1px solid var(--edge);
+        padding: 4px;
+        gap: 4px;
+        border-radius: 12px;
+      }
+      .theme-switch button {
+        color: var(--dim);
+        flex: 1;
+        margin: 0;
+        padding: 9px 10px;
+        font-size: 13px;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        gap: 6px;
+      }
+      .theme-switch button:hover {
+        color: var(--text);
+        background: var(--hover);
+      }
+      .theme-switch button[aria-pressed='true'] {
+        color: var(--blue);
+        background: var(--selected);
+        border-color: var(--accent-edge);
+      }
+      :root {
+        accent-color: var(--blue);
       }
       * {
         box-sizing: border-box;
@@ -66,7 +185,7 @@
         font-weight: 550;
       }
       button:hover {
-        color: white;
+        color: var(--text);
       }
       button:disabled,
       select:disabled {
@@ -167,14 +286,14 @@
         height: 72px;
         border-bottom: 1px solid var(--edge);
         padding: 0 var(--pad);
-        background: #090f15;
+        background: var(--soft);
         gap: 20px;
       }
       .logo {
         display: flex;
         align-items: center;
         gap: 12px;
-        color: #edfcff;
+        color: var(--text);
         font:
           700 19px 'Segoe UI',
           sans-serif;
@@ -193,53 +312,53 @@
       }
       .rule {
         height: 23px;
-        border-left: 1px solid #293943;
+        border-left: 1px solid var(--edge);
       }
       #clock {
         font-size: 14px;
         letter-spacing: 0.07em;
-        color: #bed3de;
+        color: var(--text);
       }
       .btn,
       .square,
       select {
         height: 36px;
         border-radius: 7px;
-        border: 1px solid #2a3b47;
-        background: #101a23;
+        border: 1px solid var(--edge);
+        background: var(--raised);
         padding: 0 13px;
         font-size: 13px;
-        color: #c5d5e0;
+        color: var(--text);
       }
       .btn:hover,
       .square:hover,
       select:hover {
-        background: #172835;
-        border-color: #446070;
+        background: var(--hover);
+        border-color: var(--border);
       }
       .square {
         width: 36px;
         padding: 0;
       }
       .primary {
-        color: #04141b;
+        color: var(--inverse);
         background: var(--blue);
         border-color: var(--blue);
         font-weight: 700;
       }
       .primary:hover {
-        color: #000;
-        background: #92edff;
+        color: var(--inverse);
+        background: var(--primaryHover);
       }
       .danger {
         color: var(--red);
-        border-color: #683943;
-        background: #29171e;
+        border-color: var(--dangerEdge);
+        background: var(--danger);
       }
       #demo.on {
-        background: #392c19;
+        background: var(--alert);
         color: var(--gold);
-        border-color: #72542c;
+        border-color: var(--alertEdge);
       }
       main {
         max-width: 2100px;
@@ -287,8 +406,8 @@
       }
       #map {
         isolation: isolate;
-        background: radial-gradient(ellipse at 48% 49%, #0a2836 0%, #091620 44%, #091119 78%);
-        border-color: #243644;
+        background: radial-gradient(ellipse at 48% 49%, var(--sky) 0%, var(--middle) 44%, var(--outer) 78%);
+        border-color: var(--edge);
       }
       #map .bar {
         border: 0;
@@ -300,8 +419,8 @@
         color: var(--dim);
       }
       #map .square:hover {
-        background: #203544;
-        color: white;
+        background: var(--hover);
+        color: var(--text);
       }
       #map .tools {
         gap: 0;
@@ -311,7 +430,7 @@
         position: absolute;
         inset: 0;
         z-index: -1;
-        background-image: radial-gradient(#46637766 0.8px, transparent 1px);
+        background-image: radial-gradient(var(--dots) 0.8px, transparent 1px);
         background-size: 18px 18px;
         mask-image: linear-gradient(transparent, #000 20%, #000 85%, transparent);
       }
@@ -319,7 +438,7 @@
         position: fixed;
         inset: 12px;
         z-index: 6;
-        box-shadow: 0 0 0 50px #010407ef;
+        box-shadow: 0 0 0 50px var(--overlay);
       }
       #net {
         position: absolute;
@@ -338,14 +457,14 @@
         left: 84%;
         width: clamp(125px, 20%, 185px);
         height: 70px;
-        background: linear-gradient(110deg, #14212d, #0c161f);
-        border: 1px solid #30424e;
+        background: linear-gradient(110deg, var(--raised), var(--soft));
+        border: 1px solid var(--edge);
         border-radius: 10px;
         justify-content: flex-start;
         padding: 0 clamp(10px, 1vw, 18px);
         gap: 12px;
         text-align: left;
-        color: #e3eff7;
+        color: var(--text);
       }
       .node strong {
         display: block;
@@ -371,7 +490,7 @@
         box-shadow:
           0 0 24px #35d4f51c,
           inset 0 0 18px #42cfea0d;
-        background: linear-gradient(120deg, #102f40, #0c1a25);
+        background: linear-gradient(120deg, var(--node), var(--soft));
       }
       .node.selected:after {
         content: '';
@@ -392,7 +511,7 @@
       }
       #n-claude.selected {
         --blue: var(--coral);
-        background: linear-gradient(120deg, #332329, #151720);
+        background: linear-gradient(120deg, var(--danger), var(--soft));
         box-shadow: 0 0 24px #ff8e6e13;
       }
       #device {
@@ -414,7 +533,7 @@
       #deviceArt {
         width: clamp(104px, 10.6vw, 171px);
         height: auto;
-        filter: drop-shadow(0px 7px 8px #0009);
+        filter: drop-shadow(0px 7px 8px var(--shadow));
       }
       #device .led {
         font-size: 12px;
@@ -425,10 +544,10 @@
         top: calc(50% + var(--orbit, 120px));
         transform: translateX(-50%);
         white-space: nowrap;
-        color: #c2f6ff;
+        color: var(--canvasLabel);
         font: 600 12px var(--mono);
         letter-spacing: 0.16em;
-        text-shadow: 0 1px 5px #000;
+        text-shadow: 0 1px 5px var(--panel);
       }
       #foot {
         position: absolute;
@@ -464,8 +583,8 @@
       }
       .count {
         font: 12px var(--mono);
-        background: #162632;
-        color: #a6c5d6;
+        background: var(--hover);
+        color: var(--text);
         padding: 2px 6px;
         border-radius: 5px;
       }
@@ -473,12 +592,12 @@
         height: 31px;
         font-size: 12px;
         padding: 0 8px;
-        background: #0c141b;
+        background: var(--soft);
       }
       .scroll {
         overflow: auto;
         min-height: 0;
-        scrollbar-color: #2c414e transparent;
+        scrollbar-color: var(--border) transparent;
         scrollbar-width: thin;
       }
       #list {
@@ -500,23 +619,23 @@
         color: var(--dim);
         text-transform: uppercase;
         height: 36px;
-        background: #0c151d;
+        background: var(--soft);
         position: sticky;
         top: 0;
         z-index: 1;
       }
       .job {
         height: 50px;
-        border-top: 1px solid #17232c;
-        color: #c7d7e1;
+        border-top: 1px solid var(--faint);
+        color: var(--text);
         font-weight: 450;
       }
       .job:hover,
       .process:hover {
-        background: #12202b;
+        background: var(--hover);
       }
       .job.active {
-        background: #0e2330;
+        background: var(--selected);
         box-shadow: inset 3px 0 var(--blue);
       }
       .job time,
@@ -570,7 +689,7 @@
       #agentBox {
         padding: 20px 21px;
         border-bottom: 1px solid var(--edge);
-        background: linear-gradient(105deg, #0e202d, transparent);
+        background: linear-gradient(105deg, var(--selected), transparent);
       }
       #agentBox h2 {
         font-size: 22px;
@@ -584,8 +703,8 @@
         width: 47px;
         height: 47px;
         border-radius: 11px;
-        border: 1px solid #295364;
-        background: #112c3a;
+        border: 1px solid var(--accent-edge);
+        background: var(--selected);
         display: grid;
         place-items: center;
       }
@@ -603,9 +722,9 @@
         gap: 8px;
         height: 34px;
         padding: 0 11px;
-        background: #080e1599;
-        color: #b1c6d5;
-        border-color: #253845;
+        background: var(--field);
+        color: var(--text);
+        border-color: var(--edge);
       }
       #session .i {
         width: 15px;
@@ -631,17 +750,17 @@
         left: 15px;
         top: 36px;
         height: calc(100% - 41px);
-        border-left: 1px dashed #304654;
+        border-left: 1px dashed var(--border);
       }
       .icon {
         display: grid;
         place-items: center;
-        background: #15222e;
-        border: 1px solid #283c49;
+        background: var(--raised);
+        border: 1px solid var(--edge);
         height: 31px;
         width: 31px;
         border-radius: 8px;
-        color: #b8cbd7;
+        color: var(--text);
         flex-shrink: 0;
       }
       .entry .grow {
@@ -660,7 +779,7 @@
       .msg {
         white-space: pre-wrap;
         line-height: 1.55;
-        color: #dce9f0;
+        color: var(--text);
         margin-top: 5px;
         font-size: 15px;
       }
@@ -675,7 +794,7 @@
       pre {
         white-space: pre-wrap;
         font: 12px/1.7 var(--mono);
-        color: #abccdc;
+        color: var(--text);
         margin: 7px 0;
         overflow-wrap: anywhere;
       }
@@ -684,8 +803,8 @@
       }
       #compose {
         border-radius: 10px;
-        background: #070e15;
-        border: 1px solid #304554;
+        background: var(--field);
+        border: 1px solid var(--border);
         padding: 11px;
       }
       #compose:focus-within {
@@ -705,7 +824,7 @@
         outline: 0 !important;
       }
       textarea::placeholder {
-        color: #8095a8;
+        color: var(--placeholder);
       }
       #send {
         width: 38px;
@@ -716,7 +835,7 @@
         gap: 6px;
         margin: 9px 2px 0;
         justify-content: center;
-        color: #95a9b9;
+        color: var(--dim);
         display: flex;
         align-items: center;
       }
@@ -748,29 +867,29 @@
       .empty .i {
         width: 32px;
         height: 32px;
-        color: #476174;
+        color: var(--placeholder);
       }
       .empty strong {
         font-size: 15px;
-        color: #c4d6e0;
+        color: var(--text);
       }
       dialog {
-        background: #0c151e;
+        background: var(--soft);
         color: var(--text);
         width: min(440px, 93vw);
-        border: 1px solid #334956;
+        border: 1px solid var(--border);
         border-radius: 14px;
         padding: 22px;
-        box-shadow: 0 28px 120px #0009;
+        box-shadow: 0 28px 120px var(--shadow);
         max-height: 85dvh;
       }
       dialog::backdrop {
-        background: #02070ccd;
+        background: var(--scrim);
         backdrop-filter: blur(4px);
       }
       dialog p {
         margin: 15px 0;
-        color: #afc3d0;
+        color: var(--text);
       }
       dialog .btn {
         min-height: 38px;
@@ -778,8 +897,8 @@
       dialog input {
         width: 100%;
         padding: 12px;
-        background: #060c12;
-        color: white;
+        background: var(--field);
+        color: var(--text);
         border: 1px solid var(--edge);
         border-radius: 7px;
         margin: 10px 0;
@@ -804,10 +923,10 @@
         transform: translateX(-50%);
         max-width: 95vw;
         width: max-content;
-        background: #182731;
+        background: var(--toast);
         padding: 12px 18px;
-        border: 1px solid #395466;
-        box-shadow: 0 10px 32px #000a;
+        border: 1px solid var(--border);
+        box-shadow: 0 10px 32px var(--shadow);
         border-radius: 10px;
       }
       @media (min-width: 1650px) {
@@ -1074,9 +1193,11 @@
       <span class="row sub" id="host"><i data-i="pc"></i><span id="hostName">—</span></span
       ><span class="rule" id="hostRule"></span><time id="clock"></time>
       <div class="tools">
-        <button class="btn" id="openChat" style="color:#62f5d7" onclick="location.href='/chat'">Чат</button>
+        <button class="btn" id="openChat" style="color: var(--mint)" onclick="location.href = '/chat'">
+          Чат
+        </button>
         <button id="demo" class="btn"><i data-i="play"></i>Демо</button>
-        <button id="settings" class="square" title="Управление мостом" aria-label="Управление мостом">
+        <button id="settings" class="square" title="Настройки" aria-label="Настройки">
           <i data-i="settings"></i>
         </button>
       </div>
@@ -1503,7 +1624,19 @@
         }
         ctx.restore();
       }
-      const colors = {
+      const lightColors = {
+        idle: '#147999',
+        running: '#056c8d',
+        transcribing: '#6552b0',
+        confirm: '#995811',
+        approve: '#995811',
+        queued: '#486c81',
+        done: '#08765d',
+        error: '#b23852',
+        cancelled: '#687682',
+        offline: '#688394',
+      };
+      const darkColors = {
         idle: '#52ddff',
         running: '#52e0fa',
         transcribing: '#b5a2ff',
@@ -1565,9 +1698,15 @@
           [(i - 3) * 0.125, h],
         ]),
       };
+      let colors = document.documentElement.dataset.theme === 'light' ? lightColors : darkColors;
+      window.addEventListener('themechange', () => {
+        colors = document.documentElement.dataset.theme === 'light' ? lightColors : darkColors;
+        $('coreLabel').style.color = core.state === 'idle' ? '' : colors[core.state];
+        draw(performance.now());
+      });
       function drawMark(lines, color) {
-        halo(x, y, r * 0.77, '#04131ff5');
-        halo(x, y, r * 0.66, '#04131ff5');
+        halo(x, y, r * 0.77, colors === lightColors ? '#e5f5fcf5' : '#04131ff5');
+        halo(x, y, r * 0.66, colors === lightColors ? '#e5f5fcf5' : '#04131ff5');
         ctx.save();
         ctx.lineJoin = ctx.lineCap = 'round';
         ctx.lineWidth = Math.max(2, r * 0.036);
@@ -1601,13 +1740,19 @@
             dy = b - sy;
           const on = connected && (i ? data.agents?.[i === 1 ? 'codex' : 'claude'] : data.device?.online);
           const live = core.routes.includes(i);
-          const base = i === 2 ? '#ff9b76' : '#52e0fa';
+          const base = i === 2 ? (colors === lightColors ? '#b54e24' : '#ff9b76') : colors.running;
           const col = live ? (core.state === 'running' ? base : color) : base;
           ctx.beginPath();
           ctx.moveTo(sx, sy);
           ctx.bezierCurveTo(sx + dx * 0.6, sy, a - dx * 0.6, b, a, b);
           ctx.lineWidth = live ? 1.9 : 1;
-          ctx.strokeStyle = live ? col + 'ca' : on ? base + '66' : '#314550';
+          ctx.strokeStyle = live
+            ? col + 'ca'
+            : on
+              ? base + '66'
+              : colors === lightColors
+                ? '#a7c3d1'
+                : '#314550';
           ctx.stroke();
           dot(sx, sy, live ? 3 : 2, on || live ? col : '#4a6575');
           if (live && moving) {
@@ -1759,9 +1904,11 @@
             : state === 'idle'
               ? 'M5 CORE'
               : state === 'running'
-                ? job.id === 'chat' ? 'ЧАТ' : job.step_count
-                  ? 'ШАГ ' + job.step_count
-                  : 'В РАБОТЕ'
+                ? job.id === 'chat'
+                  ? 'ЧАТ'
+                  : job.step_count
+                    ? 'ШАГ ' + job.step_count
+                    : 'В РАБОТЕ'
                 : state === 'confirm'
                   ? 'ПОДТВЕРДИТЕ'
                   : state === 'approve'
@@ -2386,9 +2533,16 @@
           toast(e.message);
         }
       }
+      function themeControls() {
+        return `<div class="item" style="flex-wrap:wrap"><span>Тема оформления</span><div class="theme-switch" role="group" aria-label="Тема оформления">
+<button type="button" data-theme-choice="dark"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg>Тёмная</button>
+<button type="button" data-theme-choice="light"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="4"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>Светлая</button>
+</div></div>`;
+      }
       async function settings() {
         if (demo) {
-          toast('Управление отключено в деморежиме');
+          modal('Настройки', themeControls());
+          applyTheme();
           return;
         }
         await readCtl();
@@ -2396,8 +2550,9 @@
         const on = ctl?.bridge === 'running',
           ready = on || ctl?.bridge === 'stopped';
         modal(
-          'Управление мостом',
-          '<p>' +
+          'Настройки',
+          themeControls() +
+            '<p>' +
             esc(data.name || 'M5 Bridge') +
             ' · ' +
             esc(ctl?.pid ? 'PID ' + ctl.pid : connected ? 'Подключён' : 'Нет соединения') +
@@ -2423,6 +2578,7 @@
                 '</div>'
               : '<p>Запуск и остановка доступны через локальный менеджер на ПК.</p>'),
         );
+        applyTheme();
         $('auth').onclick = () => {
           $('modal').close();
           if (!token) {
