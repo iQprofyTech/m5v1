@@ -422,6 +422,25 @@
         background: var(--hover);
         color: var(--text);
       }
+      #map #fleetButton {
+        font-size: 12px;
+        min-height: 28px;
+        padding: 4px 10px;
+        color: var(--blue);
+        margin-right: 8px;
+      }
+      @media (max-width: 480px) {
+        #map #fleetButton {
+          font-size: 11px;
+          padding: 3px 6px;
+          margin-right: 0;
+        }
+      }
+      @media (max-width: 355px) {
+        #map #fleetButton {
+          display: none;
+        }
+      }
       #map .tools {
         gap: 0;
       }
@@ -503,12 +522,6 @@
         background: var(--blue);
         box-shadow: 0 0 10px var(--blue);
       }
-      #n-codex {
-        top: 26%;
-      }
-      #n-claude {
-        top: 74%;
-      }
       #n-claude.selected {
         --blue: var(--coral);
         background: linear-gradient(120deg, var(--danger), var(--soft));
@@ -540,7 +553,7 @@
       }
       #coreLabel {
         position: absolute;
-        left: 48%;
+        left: 50%;
         top: calc(50% + var(--orbit, 120px));
         transform: translateX(-50%);
         white-space: nowrap;
@@ -1178,6 +1191,214 @@
           padding: 0 8px;
         }
       }
+      #hub {
+        position: absolute;
+        left: 50%;
+        top: 47%;
+        transform: translate(-50%, -50%);
+        border-radius: 50%;
+        width: var(--diameter);
+        height: var(--diameter);
+        border: 0;
+        background: transparent;
+        transition: box-shadow 0.3s;
+      }
+      #hub:is(:hover, :focus-visible) {
+        box-shadow:
+          0 0 32px #53d9fc32,
+          inset 0 0 25px #53d9fc22;
+      }
+      #coreLabel {
+        pointer-events: none;
+      }
+      #coreLabel:after {
+        content: '  ↗';
+        font-weight: 400;
+        letter-spacing: 0;
+      }
+      #plane .node {
+        height: min(16%, 50px);
+        width: min(23%, 178px);
+        gap: 10px;
+        padding: 0 12px;
+        left: 85%;
+        border-radius: 9px;
+      }
+      #plane .node.west {
+        left: 15%;
+        height: min(14%, 46px);
+      }
+      #plane .node strong {
+        font-size: 13px;
+      }
+      #plane .node .led {
+        margin-top: 1px;
+        font-size: 11px;
+      }
+      #plane .node .i {
+        height: 21px;
+        width: 21px;
+        color: var(--blue);
+      }
+      #plane .node.west .i {
+        color: var(--mint);
+      }
+      #plane .node.live.approval {
+        border-color: var(--gold);
+        box-shadow: 0 0 16px #f8b14519;
+      }
+      #plane .node.live {
+        border-color: var(--mint);
+      }
+      #device {
+        height: 34%;
+        justify-content: center;
+        gap: 2px;
+        left: 15%;
+      }
+      #deviceArt {
+        max-height: 62%;
+      }
+      #device strong {
+        margin: 0;
+        font-size: 13px;
+      }
+      #map {
+        container-type: inline-size;
+      }
+      @container (max-width:680px) {
+        #plane .node {
+          padding: 0;
+          gap: 0;
+          flex-direction: column;
+          text-align: center;
+          justify-content: center;
+          width: 25%;
+        }
+        #plane .node .i {
+          display: none;
+        }
+        #plane .node strong {
+          font-size: 12px;
+        }
+        #plane .node .led {
+          justify-content: center;
+          font-size: 10px;
+        }
+        #deviceArt {
+          width: 20cqw;
+        }
+        #device strong,
+        #device .led {
+          font-size: 10px;
+          white-space: nowrap;
+        }
+        #coreLabel {
+          font-size: 9px;
+          letter-spacing: 0.08em;
+        }
+      }
+      dialog:has(#fleet) {
+        width: min(720px, 94vw);
+        padding: 24px;
+      }
+      #fleet {
+        margin-top: 18px;
+      }
+      .fleet-layout {
+        display: grid;
+        grid-template-columns: 198px minmax(0, 1fr);
+        gap: 20px;
+      }
+      #roster {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+      #roster button {
+        flex: none;
+        padding: 9px;
+        justify-content: space-between;
+        font-size: 13px;
+        border-radius: 8px;
+        gap: 6px;
+        border: 1px solid transparent;
+      }
+      #roster .led {
+        font-size: 11px;
+      }
+      #roster button[aria-pressed='true'] {
+        border-color: var(--edge);
+        background: var(--selected);
+        color: var(--blue);
+      }
+      #roster button:hover {
+        background: var(--raised);
+      }
+      #profile {
+        background: var(--panel);
+        padding: 18px;
+        border: 1px solid var(--edge);
+        border-radius: 12px;
+        display: grid;
+        align-content: start;
+        gap: 14px;
+      }
+      #profile label,
+      #profile small {
+        color: var(--dim);
+        font-size: 13px;
+        line-height: 1.55;
+      }
+      #profile :is(textarea, select, input) {
+        background: var(--field);
+        color: var(--text);
+        width: 100%;
+        margin-top: 5px;
+        border: 1px solid var(--edge);
+        padding: 9px;
+        border-radius: 8px;
+        font: inherit;
+      }
+      #profile .row {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      #profile .btn {
+        font-size: 13px;
+      }
+      #profile #fleetNotice {
+        color: var(--mint);
+      }
+      #assignments:not(:empty) {
+        border-bottom: 1px solid var(--edge);
+        margin-bottom: 16px;
+        padding-bottom: 12px;
+        display: grid;
+        gap: 6px;
+      }
+      #assignments .btn {
+        color: var(--blue);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+        justify-content: space-between;
+      }
+      @media (max-width: 640px) {
+        dialog:has(#fleet) {
+          padding: 15px;
+        }
+        .fleet-layout {
+          grid-template-columns: 100%;
+          gap: 12px;
+        }
+        #roster {
+          flex-direction: row;
+          overflow-x: auto;
+        }
+        #roster button {
+          flex-direction: column;
+        }
+      }
     </style>
   </head>
   <body>
@@ -1208,7 +1429,8 @@
           <h1 class="title"><i data-i="network"></i>Карта сети</h1>
           <span class="grow"></span>
           <div class="tools">
-            <button class="square" id="motion" title="Остановить анимацию" aria-label="Остановить анимацию">
+            <button id="fleetButton" class="btn" title="Открыть центр агентов">Агенты ↗</button
+            ><button class="square" id="motion" title="Остановить анимацию" aria-label="Остановить анимацию">
               <i data-i="pause"></i>
             </button>
             <button class="square" id="expand" title="Развернуть карту" aria-label="Развернуть карту">
@@ -1259,7 +1481,8 @@
             </svg>
             <strong>Cardputer</strong><span id="devState" class="led off">Нет данных</span>
           </div>
-          <span id="coreLabel">M5 CORE</span>
+          <button id="hub" aria-label="Агенты и настройки" title="Открыть агентов и настройки"></button
+          ><span id="coreLabel">M5 CORE</span>
           <button class="node" data-agent="codex" id="n-codex">
             <i data-i="codex"></i><span><strong>Codex</strong><span class="led" id="s-codex"></span></span>
           </button>
@@ -1479,6 +1702,240 @@
         if (e.target === $('modal') && e.target.getBoundingClientRect().left > e.clientX) $('modal').close();
       };
 
+      const channels = {
+        codex: ['Codex', 10],
+        claude: ['Claude', 30],
+        lm: ['LM Studio', 50, 'layers'],
+        ollama: ['Ollama', 70, 'orbit'],
+        unsloth: ['Unsloth', 90, 'zap'],
+        deepseek: ['DeepSeek', 8, 'waves'],
+        harness: ['Harness', 24, 'terminal'],
+        orca: ['Orca', 76, 'focus'],
+        custom: ['Свой API', 92, 'plug'],
+      };
+      Object.assign(paths, {
+        layers: 'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',
+        orbit: 'M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M5 11Q-6 28 14 14T18 6',
+        zap: 'M14 2L4 14h7l-1 8 10-12h-7z',
+        waves: 'M2 8q5-6 10 0t10 0M2 13q5-6 10 0t10 0M2 18q5-6 10 0t10 0',
+        plug: 'M8 3v5m8-5v5M5 8h14v4a7 7 0 0 1-14 0zM12 19v3',
+      });
+      const portsById = ['device', ...Object.keys(channels)];
+      for (const [pid, [name, top, glyph]] of Object.entries(channels)) {
+        let b = $('n-' + pid);
+        if (!b) {
+          b = document.createElement('button');
+          b.id = 'n-' + pid;
+          b.className = 'node';
+          b.innerHTML =
+            icon(glyph) +
+            '<span><strong>' +
+            name +
+            '</strong><span class="led" id="s-' +
+            pid +
+            '"></span></span>';
+          b.onclick = () => openFleet(pid);
+          $('plane').append(b);
+        }
+        b.classList.toggle('west', portsById.indexOf(pid) > 5);
+        b.style.top = top + '%';
+      }
+      function channelStatus(pid) {
+        if (!connected) return ['Нет связи', 'off'];
+        const c = data.network?.[pid];
+        if (c?.waiting) return ['Ждёт ответа', 'warning'];
+        if (c?.active) return ['В работе', 'running'];
+        if (pid === 'codex' || pid === 'claude') return activity(pid);
+        switch (c?.status) {
+          case 'online':
+            return [pid === 'orca' ? 'Чаты · ' + c.count : 'Модели · ' + c.count, 'online'];
+          case 'empty':
+            return [pid === 'orca' ? 'Нет чатов' : 'Нет моделей', 'warning'];
+          case 'installed':
+            return ['Установлен', 'online'];
+          case 'offline':
+            return ['Не в сети', 'off'];
+          case 'configured':
+            return ['Настроен', 'good'];
+          case 'setup':
+            return ['Подключить', 'off'];
+          default:
+            return [c ? 'Проверка…' : '—', 'off'];
+        }
+      }
+      function fleetActivity(index) {
+        const list = $('assignments');
+        if (!list || !$('modal').open) return;
+        const rows = jobs()
+          .filter(active)
+          .map(
+            (j) =>
+              '<button class="btn" data-id="' +
+              esc(j.id) +
+              '">' +
+              esc(names[j.mode] || j.mode) +
+              ' · ' +
+              esc(states[j.state]) +
+              ' ↗</button>',
+          );
+        for (const j of index.running) {
+          rows.push(
+            '<a class="btn" href="/chat#' +
+              encodeURIComponent(j.id) +
+              '">' +
+              esc(channels[j.provider]?.[0]) +
+              ' · ' +
+              esc(j.model) +
+              '<span>' +
+              (j.waiting ? 'Нужно решение' : 'В работе') +
+              ' ↗</span></a>',
+          );
+        }
+        if (list.dataset.rows !== rows.join('')) {
+          list.dataset.rows = rows.join('');
+          list.innerHTML = list.dataset.rows;
+        }
+        for (const b of $('roster').children) label('f-' + b.dataset.pid, ...channelStatus(b.dataset.pid));
+      }
+      function openFleet(pid) {
+        if (demo || !connected) {
+          toast('Для управления нужен работающий мост');
+          return;
+        }
+        authorize(() =>
+          request('chat', null, (index) => {
+            pid ||=
+              index.running.find((j) => j.waiting)?.provider ||
+              index.running[0]?.provider ||
+              jobs().find(active)?.mode ||
+              Object.keys(channels).find((k) => data.network?.[k]?.status === 'online') ||
+              'codex';
+            if (!Object.hasOwn(channels, pid)) pid = 'codex';
+            modal(
+              'Центр агентов',
+              '<div id="fleet"><div id="assignments"></div><div class="fleet-layout"><div id="roster"></div><div id="profile"></div></div></div>',
+            );
+            $('assignments').onclick = () => $('modal').close();
+            for (const [id, [name]] of Object.entries(channels)) {
+              const b = document.createElement('button');
+              b.dataset.pid = id;
+              b.innerHTML = name + '<span class="led" id="f-' + id + '"></span>';
+              b.onclick = () => show(id);
+              $('roster').append(b);
+            }
+            fleetActivity(index);
+            function show(id) {
+              pid = id;
+              const p = index.providers.find((p) => p.id === id);
+              for (const b of $('roster').children) {
+                b.setAttribute('aria-pressed', String(b.dataset.pid === id));
+                if (b.dataset.pid === id) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+              }
+              const key = 'm5-profile-' + id;
+              let pref = {};
+              try {
+                pref = JSON.parse(localStorage.getItem(key)) || {};
+              } catch {}
+              if (pref.url !== p?.url) pref = {};
+              const desktop = id === 'codex' || id === 'claude';
+              $('profile').innerHTML =
+                '<div class="row"><strong class="grow">' +
+                esc(p?.name || 'Claude') +
+                '</strong>' +
+                (p && id !== 'codex' && id !== 'harness'
+                  ? '<button class="btn" id="refreshFleet">Обновить</button>'
+                  : '') +
+                '</div>' +
+                (p && id !== 'codex' && id !== 'harness'
+                  ? '<label>' +
+                    (id === 'orca' ? 'Чат Orca' : 'Модель') +
+                    '<select id="modelsPref"></select><input id="modelPref" aria-label="Имя модели" placeholder="Введите имя" maxlength="180"></label>'
+                  : '') +
+                (p?.tools
+                  ? '<label>Режим<select id="modePref"><option value="chat">Чат</option><option value="agent">Агент · с подтверждением</option></select></label>'
+                  : '') +
+                '<label>Инструкции для агента<textarea rows="3" maxlength="1200" id="rolePref" placeholder="Например, проверь изменения и предложи тесты"></textarea></label>' +
+                '<small>Профиль хранится в этом браузере.' +
+                (p ? ' Применяется к новым чатам.' : '') +
+                (desktop ? ' В консоли инструкции добавляются в черновик.' : '') +
+                '</small>' +
+                '<div class="row"><button id="savePref" class="btn">Сохранить</button>' +
+                (desktop ? '<button class="btn" id="goConsole">В консоль ↗</button>' : '') +
+                (p ? '<button class="btn primary" id="goChat">Новый чат ↗</button>' : '') +
+                '</div><small role="status" id="fleetNotice"></small>';
+              $('rolePref').value = pref.role || '';
+              function fillModels(models, model) {
+                const picker = $('modelsPref'),
+                  input = $('modelPref');
+                picker.replaceChildren(
+                  ...models.map((m) => new Option(m, m)),
+                  new Option('Ввести вручную…', ''),
+                );
+                input.value = model || models[0] || '';
+                picker.value = models.includes(input.value) ? input.value : '';
+                picker.hidden = !models.length;
+                input.hidden = !!picker.value;
+                picker.onchange = () => {
+                  input.hidden = !!picker.value;
+                  if (picker.value) input.value = picker.value;
+                  else {
+                    input.focus();
+                    input.select();
+                  }
+                };
+              }
+              if ($('modelPref')) fillModels(p.models, pref.model);
+              if ($('modePref') && pref.agent) $('modePref').value = 'agent';
+              const save = () => {
+                const profile = {
+                  url: p?.url,
+                  model: $('modelPref')?.value.trim() || p?.models[0],
+                  agent: $('modePref')?.value === 'agent',
+                  role: $('rolePref').value.trim(),
+                };
+                localStorage.setItem(key, JSON.stringify(profile));
+                $('fleetNotice').textContent = 'Профиль сохранён';
+                return profile;
+              };
+              $('savePref').onclick = save;
+              if ($('goChat'))
+                $('goChat').onclick = () => {
+                  save();
+                  location.href = '/chat?service=' + id;
+                };
+              if (desktop)
+                $('goConsole').onclick = () => {
+                  const pref = save();
+                  $('modal').close();
+                  $('n-' + id).click();
+                  if (pref.role && !$('prompt').value.startsWith(pref.role))
+                    $('prompt').value = pref.role + '\n' + $('prompt').value;
+                  $('prompt').focus();
+                };
+              if ($('refreshFleet'))
+                $('refreshFleet').onclick = () => {
+                  $('fleetNotice').textContent = 'Поиск моделей…';
+                  request(
+                    'chat/discover',
+                    { provider: id },
+                    (updated) => {
+                      index = updated;
+                      if (pid !== id || !$('fleetNotice')) return;
+                      const models = index.providers.find((p) => p.id === id).models;
+                      fillModels(models, $('modelPref').value);
+                      $('fleetNotice').textContent = 'Найдено · ' + models.length;
+                    },
+                    (msg) => {
+                      if ($('fleetNotice') && pid === id) $('fleetNotice').textContent = msg;
+                    },
+                  );
+                };
+            }
+            show(pid);
+          }),
+        );
+      }
+      $('fleetButton').onclick = $('hub').onclick = () => openFleet();
       // Map geometry follows the real node bounds, including the expanded view.
       const canvas = $('net'),
         ctx = canvas.getContext('2d');
@@ -1499,13 +1956,16 @@
         canvas.width = w * d;
         canvas.height = h * d;
         ctx.setTransform(d, 0, 0, d, 0, 0);
-        x = w * 0.48;
+        x = w * 0.5;
         y = plane.top - box.top + plane.height * 0.47;
         r = Math.min(w * 0.147, plane.height * 0.35, 260);
         $('coreLabel').style.setProperty('--orbit', Math.round(r * 1.12 - plane.height * 0.03 + 5) + 'px');
-        ports = ['deviceArt', 'n-codex', 'n-claude'].map((id, i) => {
+        $('hub').style.setProperty('--diameter', r * 2.23 + 'px');
+        ports = portsById.map((pid, i) => {
+          const id = i ? 'n-' + pid : 'deviceArt';
+          const right = i > 0 && i <= 5;
           const p = $(id).getBoundingClientRect();
-          return [(i ? p.left : p.right) - box.left + (i ? -2 : 4), p.top - box.top + p.height / 2];
+          return [(right ? p.left : p.right) - box.left + (right ? -2 : 2), p.top - box.top + p.height / 2];
         });
         draw(performance.now());
       }
@@ -1560,12 +2020,10 @@
       }
       const swarm = makeSwarm(200);
       // Cable sockets stay fixed while the rim rotates behind them.
-      const sockets = [
-        [-1, 0],
-        [0.94, -0.34],
-        [0.94, 0.34],
-        [0, 0],
-      ];
+      const sockets = [180, -58, -31, 0, 31, 58, 238, 211, 149, 122].map((a) => [
+        Math.cos((a * Math.PI) / 180),
+        Math.sin((a * Math.PI) / 180),
+      ]);
       let rotation = 0,
         pulseKey;
       function projectSwarm() {
@@ -1581,7 +2039,7 @@
       }
       // Pick the nearest neuron only when a pulse starts, so it travels continuously.
       function startPulse(source) {
-        const [u, v] = sockets[source];
+        const [u, v] = sockets[source] || [0, 0];
         const distance = (n) => (n.px - x - u * r) ** 2 + (n.py - y - v * r) ** 2;
         const root = swarm.nodes.reduce((a, b) => (distance(a) < distance(b) ? a : b));
         for (const n of swarm.nodes) n.hop = Infinity;
@@ -1704,25 +2162,61 @@
         $('coreLabel').style.color = core.state === 'idle' ? '' : colors[core.state];
         draw(performance.now());
       });
-      function drawMark(lines, color) {
-        halo(x, y, r * 0.77, colors === lightColors ? '#e5f5fcf5' : '#04131ff5');
-        halo(x, y, r * 0.66, colors === lightColors ? '#e5f5fcf5' : '#04131ff5');
-        ctx.save();
-        ctx.lineJoin = ctx.lineCap = 'round';
-        ctx.lineWidth = Math.max(2, r * 0.036);
-        ctx.strokeStyle = color;
-        ctx.shadowColor = color;
-        ctx.shadowBlur = 9;
-        for (const points of lines) {
-          ctx.beginPath();
-          for (const [u, v] of points) ctx.lineTo(x + r * u, y + r * v);
-          ctx.stroke();
-          for (const [u, v] of points) dot(x + r * u, y + r * v, Math.max(1.7, r * 0.028), '#efffff');
+      // Sample the strokes once. Each sample borrows one neuron from the rotating cloud.
+      const formations = Object.fromEntries(
+        Object.entries(marks).map(([state, lines]) => {
+          const points = [];
+          for (const line of lines) {
+            points.push(line[0]);
+            for (let i = 1; i < line.length; i++) {
+              const [a, b] = line[i - 1],
+                dx = line[i][0] - a,
+                dy = line[i][1] - b;
+              const count = Math.ceil(Math.hypot(dx, dy) / 0.047);
+              for (let k = 1; k <= count; k++) points.push([a + (dx * k) / count, b + (dy * k) / count]);
+            }
+          }
+          return [state, points];
+        }),
+      );
+      let symbolTime = 0;
+      function sculpt(now) {
+        const shape = formations[core.state] || [];
+        const dt = paused ? 1 : Math.min(0.1, (now - symbolTime) / 1000);
+        symbolTime = now;
+        let strength = 0;
+        for (let i = 0; i < swarm.nodes.length; i++) {
+          const n = swarm.nodes[(i * 73) % swarm.nodes.length],
+            point = shape[i];
+          if (point && (!n.to || !n.mix)) n.to = point;
+          const pull = point && n.to === point;
+          n.mix = paused
+            ? Number(!!point)
+            : Math.min(1, Math.max(0, (n.mix || 0) + (pull ? 1 : -1) * dt * (1.55 + (i % 5) * 0.16)));
+          if (paused) n.to = point;
+          const m = n.mix * n.mix * (3 - 2 * n.mix);
+          n.glow = m;
+          strength = Math.max(strength, m);
+          if (!m) continue;
+          const [u, v] = n.to;
+          n.px += (x + u * r - n.px) * m;
+          n.py += (y + v * r - n.py) * m;
         }
-        ctx.restore();
+        return strength;
       }
-      const portOf = (j) => (j.mode === 'codex' ? 1 : j.mode === 'claude' ? 2 : 3);
+      function spark(a, b, t, unit, light) {
+        const dx = b.px - a.px,
+          dy = b.py - a.py;
+        for (let k = 5; k >= 0; k--) {
+          const u = t - k * 0.064;
+          if (u < 0) continue;
+          ctx.globalAlpha = (1 - k / 6) * Math.sin(Math.PI * t) * 0.95;
+          dot(a.px + dx * u, a.py + dy * u, unit * (1.7 - k * 0.19), light);
+        }
+      }
+      const portOf = (j) => portsById.indexOf(j.mode);
       const isWorking = (j) => j.state === 'running' || j.state === 'transcribing';
+      let lastChatEvent;
       let frameId = 0,
         endTimer,
         coreKey = '',
@@ -1730,7 +2224,7 @@
         lastDemo,
         result = null,
         signalStart = 0;
-      let core = { state: 'offline', working: [], routes: [], source: 3 };
+      let core = { state: 'offline', working: [], routes: [], source: -1 };
       function drawLinks(elapsed, color, moving) {
         ports.forEach(([a, b], i) => {
           const [u, v] = sockets[i],
@@ -1738,7 +2232,7 @@
             sy = y + v * r * 1.1;
           const dx = a - sx,
             dy = b - sy;
-          const on = connected && (i ? data.agents?.[i === 1 ? 'codex' : 'claude'] : data.device?.online);
+          const on = connected && (i ? channelStatus(portsById[i])[1] !== 'off' : data.device?.online);
           const live = core.routes.includes(i);
           const base = i === 2 ? (colors === lightColors ? '#b54e24' : '#ff9b76') : colors.running;
           const col = live ? (core.state === 'running' ? base : color) : base;
@@ -1779,6 +2273,7 @@
         const color = colors[core.state] || colors.idle;
         ctx.clearRect(0, 0, w, h);
         projectSwarm();
+        const strength = sculpt(now);
         drawRim(color);
         drawLinks(elapsed, color, moving);
         const unit = Math.max(0.65, Math.min(1.65, r / 109));
@@ -1790,27 +2285,38 @@
         const wave = result ? (elapsed - 0.35) * 10 : (elapsed % 2.6) * 6;
         halo(x, y, r * 1.35, color + '23');
         for (const n of swarm.nodes) {
-          n.fire = moving ? Math.max(0, 1 - Math.abs(wave - n.hop) * 0.87) : 0;
+          n.fire = moving ? (1 - strength * 0.8) * Math.max(0, 1 - Math.abs(wave - n.hop) * 0.87) : 0;
         }
+        let edgeIndex = 0;
         for (const [a, b] of swarm.edges) {
+          edgeIndex++;
           const depth = (a.depth + b.depth) / 2,
             fire = Math.max(a.fire, b.fire);
           ctx.lineWidth = (0.56 + depth * 0.72 + fire * 0.8) * unit;
-          ctx.globalAlpha = Math.min(1, 0.11 + 0.35 * depth + fire * 0.5);
+          ctx.globalAlpha =
+            (0.024 + 0.132 * depth + fire * 0.2) * (1 - Math.max(a.glow, b.glow)) * (1 - strength * 0.81);
           ctx.strokeStyle = color;
           ctx.beginPath();
           ctx.moveTo(a.px, a.py);
           ctx.lineTo(b.px, b.py);
           ctx.stroke();
-          if (fire > 0 && a.hop !== b.hop) {
+          if (moving && strength < 0.25 && a.hop !== b.hop && edgeIndex % 4 === 0) {
             const u = (wave - a.hop) / (b.hop - a.hop);
-            if (u > 0 && u < 1)
-              dot(a.px + (b.px - a.px) * u, a.py + (b.py - a.py) * u, 1.5 * unit, '#ffffff');
+            if (u > 0 && u < 1) {
+              const light = colors === lightColors ? color : '#d6fdff';
+              if (a.hop < b.hop) spark(a, b, u, unit, light);
+              else spark(b, a, 1 - u, unit, light);
+            }
           }
         }
         for (const n of swarm.nodes) {
-          const size = (n.size * (0.64 + n.depth * 0.94) + n.fire * 1.5) * unit;
-          ctx.globalAlpha = Math.min(1, 0.35 + n.depth * 0.8 + n.fire);
+          const size =
+            ((n.size * (0.58 + n.depth * 0.94) + n.fire * 1.35) * (1 - n.glow) + n.glow * 2.48) * unit;
+          const center = Math.hypot(n.px - x, n.py - y) < r * 0.66;
+          ctx.globalAlpha = Math.min(
+            1,
+            n.glow + (0.33 + n.depth * 0.75 + n.fire) * (1 - strength * (center ? 0.92 : 0.52)),
+          );
           if (size > unit) {
             const alpha = ctx.globalAlpha;
             ctx.globalAlpha *= Math.min(1, (size / unit - 1) * 1.5);
@@ -1824,7 +2330,6 @@
           }
         }
         ctx.globalAlpha = 1;
-        if (marks[core.state]) drawMark(marks[core.state], color);
       }
       function animate(now) {
         frameId = 0;
@@ -1845,17 +2350,34 @@
         const working = pending.filter(isWorking);
         const chatActive = connected && !demo && data.chat_active;
         $('openChat').textContent = chatActive ? 'Чат · ' + chatActive : 'Чат';
-        if (chatActive && !pending.length) working.push({ id: 'chat', state: 'running', source: 'panel' });
+        const chatting = chatActive ? Object.keys(channels).filter((pid) => data.network?.[pid]?.active) : [];
+        if (chatActive)
+          working.push({
+            id: 'chat',
+            state: chatting.some((pid) => data.network[pid].waiting) ? 'approve' : 'running',
+            source: 'panel',
+          });
         const focus = pending.find(waiting) || working[0] || pending[0];
+        const recent = Object.entries(data.network || {})
+          .filter(([, c]) => c.result)
+          .sort((a, b) => b[1].result.event - a[1].result.event)[0];
+        const event = recent?.[1].result;
+        const reply =
+          connected && !demo && event && lastChatEvent !== undefined && event.event > lastChatEvent
+            ? { id: 'chat', source: 'panel', mode: recent[0], state: event.state }
+            : null;
+        lastChatEvent = connected && !demo ? event?.event || 0 : undefined;
         const finished =
-          connected &&
-          lastJobs &&
-          lastDemo === demo &&
-          list.find(
-            (j) =>
-              !active(j) &&
-              (lastJobs.get(j.id)?.open || (!lastJobs.has(j.id) && j.finished && data.now - j.finished < 3)),
-          );
+          (connected &&
+            lastJobs &&
+            lastDemo === demo &&
+            list.find(
+              (j) =>
+                !active(j) &&
+                (lastJobs.get(j.id)?.open ||
+                  (!lastJobs.has(j.id) && j.finished && data.now - j.finished < 3)),
+            )) ||
+          reply;
         const previous = lastJobs?.get(focus?.id);
         if (!connected || lastDemo !== demo || focus || finished) {
           clearTimeout(endTimer);
@@ -1874,16 +2396,21 @@
         lastDemo = demo;
         const job = focus || result;
         const state = !connected ? 'offline' : job?.state || 'idle';
-        const routes = [];
+        const routes = chatting.map((pid) => portsById.indexOf(pid));
         for (const j of result ? [result] : pending) {
           if (j.state === 'queued') continue;
           if (j.source !== 'panel') routes.push(0);
-          if (j.state !== 'transcribing' && j.state !== 'confirm') routes.push(portOf(j));
+          if (j.state !== 'transcribing' && j.state !== 'confirm' && portOf(j) > 0) routes.push(portOf(j));
         }
         const signal = [demo, job?.id, state, job?.step_count, working.map((j) => j.id), routes].join('/');
-        const key = [signal, paused, !!data.device?.online, !!data.agents?.codex, !!data.agents?.claude].join(
-          ':',
-        );
+        const key = [
+          signal,
+          paused,
+          !!data.device?.online,
+          !!data.agents?.codex,
+          !!data.agents?.claude,
+          JSON.stringify(data.network),
+        ].join(':');
         if (!force && key === coreKey) return;
         coreKey = key;
         let source = core.source;
@@ -1894,7 +2421,7 @@
               ? portOf(job)
               : job && job.source !== 'panel'
                 ? 0
-                : 3;
+                : (routes[0] ?? -1);
         }
         core = { state, working, routes, source, signal };
         const label = $('coreLabel');
@@ -2210,8 +2737,11 @@
         $('addr').textContent = dev.ip || 'Нет подключения';
         $('edgeinfo').textContent = data.pid ? 'PID ' + data.pid : '';
         $('version').textContent = data.version ? 'v' + data.version : '';
-        for (const key of ['claude', 'codex']) {
-          label('s-' + key, ...activity(key));
+        for (const key of Object.keys(channels)) {
+          label('s-' + key, ...channelStatus(key));
+          $('n-' + key).classList.toggle('approval', !!data.network?.[key]?.waiting);
+          $('n-' + key).classList.toggle('live', !!data.network?.[key]?.active);
+          if (key !== 'codex' && key !== 'claude') continue;
           $('n-' + key).classList.toggle('selected', agent === key);
           $('n-' + key).setAttribute('aria-pressed', String(agent === key));
         }
@@ -2291,6 +2821,18 @@
           if (!res.ok) throw Error();
           const d = await res.json();
           if (!demo && during === epoch) receive(d);
+          if ($('fleet') && $('modal').open && token) {
+            try {
+              const a = await fetch('/api/chat', {
+                headers: authHeader(),
+                cache: 'no-store',
+                signal: AbortSignal.timeout(3000),
+              });
+              if (a.ok) fleetActivity(await a.json());
+            } catch {
+              /* Keep the map connected if only the chat request times out. */
+            }
+          }
         } catch {
           if (!demo && during === epoch) {
             connected = false;
@@ -2342,7 +2884,7 @@
         if (!token) login(next);
         else next();
       }
-      async function request(path, body, ok) {
+      async function request(path, body, ok, fail) {
         if (busy || demo) return;
         busy = true;
         renderConsole();
@@ -2365,7 +2907,8 @@
           epoch++;
           ok?.(result);
         } catch (e) {
-          toast('Не удалось выполнить действие. ' + e.message);
+          if (fail) fail(e.message);
+          else toast('Не удалось выполнить действие. ' + e.message);
         } finally {
           busy = false;
           renderConsole();
@@ -2637,6 +3180,15 @@
         j.step_count = j.steps.length;
         receive({
           name: 'Демо',
+          network: {
+            lm: { status: 'online', count: 3 },
+            ollama: { status: 'online', count: 2 },
+            unsloth: { status: 'offline' },
+            deepseek: { status: 'configured' },
+            harness: { status: 'installed' },
+            orca: { status: 'empty' },
+            custom: { status: 'setup' },
+          },
           now,
           device: { online: true, ip: '192.0.2.5' },
           agents: { codex: { busy: !complete, session: 'demo-001' }, claude: { busy: false } },

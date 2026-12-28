@@ -788,6 +788,50 @@
           transition: none !important;
         }
       }
+      .run-mode {
+        display: flex;
+        background: var(--field);
+        border-radius: 10px;
+        padding: 4px;
+        gap: 4px;
+        margin: 10px 0;
+      }
+      .run-mode button {
+        flex: 1;
+        padding: 7px 4px;
+        font-size: 13px;
+      }
+      .run-mode .chosen {
+        background: var(--selected);
+        color: var(--blue);
+      }
+      .usage {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        font: 12px var(--mono);
+        color: var(--dim);
+        margin-top: 12px;
+      }
+      .usage b {
+        color: var(--mint);
+        font-weight: 500;
+      }
+      .permission {
+        border: 1px solid var(--accent-edge);
+        border-radius: 12px;
+        padding: 16px;
+        background: var(--panel);
+        margin: 12px 0;
+      }
+      .permission pre {
+        white-space: pre-wrap;
+        max-height: 230px;
+      }
+      .permission button {
+        margin-right: 8px;
+      }
     </style>
   </head>
   <body>
@@ -973,8 +1017,9 @@
           управления приложениями.
         </p>
         <p>
-          <b>LM Studio, Ollama, Unsloth и DeepSeek API.</b> Мост отправляет сообщения и вложения без доступа к
-          терминалу.
+          <b>LM Studio, Ollama, Unsloth.</b> В режиме агента каждое действие нужно подтвердить. Рабочие папки
+          находятся в bridge/chat-data/workspaces. Содержимое прочитанных файлов передаётся модели. DeepSeek
+          API и другие внешние API работают в режиме чата.
         </p>
       </details>
       <button id="donePrefs" class="primary wide">Готово</button>
@@ -1179,7 +1224,7 @@
       function sessions() {
         const saved = favorites();
         const today = new Date().toDateString();
-        const key = JSON.stringify([state.chats, id, $('search').value, [...saved], today]);
+        const key = JSON.stringify([state.running, state.chats, id, $('search').value, [...saved], today]);
         if (key === sessionKey) return;
         sessionKey = key;
         const root = $('sessions');
@@ -1205,7 +1250,8 @@
           row.classList.toggle('chosen', c.id === id);
           if (c.id === id) b.setAttribute('aria-current', 'page');
           b.append(el('span', 'grow cut', c.title));
-          if (c.active) b.append(el('span', 'mint', '●'));
+          if (state.running?.some((j) => j.id === c.id && j.waiting)) b.append(el('strong', 'warn', '!'));
+          else if (c.active) b.append(el('span', 'mint', '●'));
           const more = btn('more', 'Действия с чатом «' + c.title + '»', () => chatActions(c.id));
           more.classList.add('more');
           more.setAttribute('aria-label', more.title);
@@ -1239,7 +1285,23 @@
             : p.models.find(
                 (m) => !targets.some((t, i) => i !== index && t.provider === pid && t.model === m),
               );
-        return { provider: pid, url: p.url, model: model || '', role: '' };
+        let pref = {};
+        try {
+          pref = JSON.parse(localStorage.getItem('m5-profile-' + pid)) || {};
+        } catch {}
+        const chosen =
+          pref.url === p.url &&
+          pref.model &&
+          !targets.some(
+            (t, i) => index !== undefined && i !== index && t.provider === pid && t.model === pref.model,
+          );
+        return {
+          provider: pid,
+          url: p.url,
+          model: chosen ? pref.model : model || '',
+          role: pref.url === p.url ? pref.role || '' : '',
+          agent: !!(p.tools && pref.url === p.url && pref.agent),
+        };
       }
       function capabilities(pid) {
         return (
@@ -1271,10 +1333,14 @@
             targets.length > 1 ? targets.length + ' исполнителя' : targets[0]?.model || 'Выберите модель',
           ),
         );
-        const agents = targets.some((t) => ['orca', 'harness'].includes(t.provider));
+        const agents = targets.some((t) => t.agent || ['orca', 'harness'].includes(t.provider));
         $('privacy').classList.toggle('warn', agents);
         $('privacy').textContent = agents
-          ? 'Агенты могут выполнять действия на ПК. Используйте доверенные документы. Остановка ожидания не отменяет действия в Orca.'
+          ? targets.some((t) => t.provider === 'orca')
+            ? 'Агенты могут выполнять действия на ПК. Остановка ожидания не отменяет действия в Orca.'
+            : targets.some((t) => t.agent)
+              ? 'Проверяйте каждое действие. Результат получит выбранная модель. Локальный сервер может пересылать данные в облако.'
+              : 'Агенты могут выполнять действия на ПК. Используйте доверенные документы.'
           : 'Запрос и файлы получат все выбранные модели. У каждой своя история ответов.';
       }
       function drawTargets() {
@@ -1287,7 +1353,7 @@
           options(selector, p.id);
           selector.ariaLabel = 'Сервис ' + (i + 1);
           selector.onchange = () => {
-            targets[i] = { ...target(selector.value, i), role: t.role };
+            targets[i] = target(selector.value, i);
             drawTargets();
           };
           head.append(el('span', 'num', '0' + (i + 1)), selector);
@@ -1363,6 +1429,26 @@
           const access = el('div', 'capability', label);
           access.title = details;
           access.prepend(icon(p.url === null ? 'terminal' : 'chat'));
+          if (p.tools) {
+            const modes = el('div', 'run-mode');
+            for (const agent of [false, true]) {
+              const b = el('button', !!t.agent === agent ? 'chosen' : '', agent ? 'Агент' : 'Чат');
+              b.prepend(icon(agent ? 'terminal' : 'chat'));
+              b.setAttribute('aria-pressed', String(!!t.agent === agent));
+              b.onclick = () => {
+                t.agent = agent;
+                drawTargets();
+              };
+              modes.append(b);
+            }
+            root.append(modes);
+            if (t.agent) {
+              access.classList.add('mint');
+              access.textContent = 'Действия с подтверждением · workspaces/' + p.id;
+              access.title =
+                'Файлы, команды pwd, ls, date, Блокнот и Проводник. Содержимое прочитанных файлов получит выбранная модель.';
+            }
+          }
           root.append(access, role, link);
           $('targets').append(root);
         });
@@ -1415,7 +1501,9 @@
       $('closeDialog').onclick = () => $('connect').close();
       function fields() {
         const p = provider($('service').value);
-        $('access').textContent = capabilities(p.id)[1];
+        $('access').textContent = p.tools
+          ? 'В режиме агента доступны файлы и команды с подтверждением. Сервер может пересылать данные в облако.'
+          : capabilities(p.id)[1];
         $('url').value = p.url || '';
         $('key').value = '';
         $('key').placeholder = p.secured ? 'Ключ сохранён' : 'Если требуется';
@@ -1450,7 +1538,10 @@
           const p = provider(pid);
           const old = targets[editIndex];
           targets[editIndex] = { ...target(pid, editIndex), role: old?.role || '' };
-          if (old?.provider === pid && old.url === p.url && old.model) targets[editIndex].model = old.model;
+          if (old?.provider === pid && old.url === p.url) {
+            if (old.model) targets[editIndex].model = old.model;
+            targets[editIndex].agent = !!(p.tools && old.agent);
+          }
           drawTargets();
           status.textContent = find
             ? 'Доступно · ' + p.models.length + '  ·  ' + p.models.slice(0, 4).join(', ')
@@ -1473,6 +1564,68 @@
         $('send').disabled = sending;
         $('delete').disabled = value;
         for (const k of ['pin', 'rename', 'delete']) $(k).hidden = !id;
+      }
+      function messageKey(m) {
+        return [
+          m.id,
+          m.state,
+          m.text.length,
+          m.stats?.output,
+          m.stats?.steps?.length,
+          m.approval?.nonce,
+        ].join('-');
+      }
+      function metrics(m, root) {
+        const s = m.stats;
+        if (s?.steps?.length) root.append(el('div', 'capability', '✓ ' + s.steps.join('  ·  ✓ ')));
+        if (s?.output) {
+          const row = el('div', 'usage');
+          const sign = s.estimated ? '≈' : '';
+          row.title =
+            'Средняя скорость за время запроса с учётом загрузки модели, без ожидания подтверждений. ≈ означает оценку по длине текста.';
+          if (s.input) row.append(el('span', '', '↓ ' + s.input + ' в запросе'));
+          row.append(
+            el('span', '', '↑ ' + sign + s.output + ' ток.'),
+            el('b', '', sign + (s.output / Math.max(0.001, s.seconds)).toFixed(1) + ' ток/с'),
+            el('span', '', s.seconds.toFixed(1) + ' с'),
+          );
+          root.append(row);
+        }
+        if (!m.approval) return;
+        const { nonce, folder, action: op } = m.approval;
+        const box = el('div', 'permission');
+        const titles = {
+          write: 'Запись файла с заменой',
+          read: 'Передать текст файла модели',
+          list: 'Передать список файлов модели',
+          explorer: 'Открыть папку',
+          notepad: 'Открыть в Блокноте',
+          terminal: 'Выполнить команду',
+        };
+        box.append(
+          el('strong', 'blue', titles[op.tool]),
+          el('p', 'muted', folder),
+          el('pre', '', JSON.stringify(op, null, 2)),
+          el('p', 'muted', 'Результат получит выбранная модель. На решение есть 3 минуты.'),
+        );
+        for (const allow of [true, false]) {
+          const button = el(
+            'button',
+            allow ? 'primary' : 'border',
+            allow ? 'Разрешить один раз' : 'Отклонить',
+          );
+          button.onclick = action(async () => {
+            box.querySelectorAll('button').forEach((b) => (b.disabled = true));
+            try {
+              await api('/decision', { id, message: m.id, nonce, allow });
+              await poll();
+            } finally {
+              box.querySelectorAll('button').forEach((b) => (b.disabled = false));
+            }
+          });
+          box.append(button);
+        }
+        root.append(box);
       }
       function message(m) {
         const self = m.role === 'user',
@@ -1524,7 +1677,8 @@
           });
           root.append(retry);
         }
-        root.dataset.key = m.id + '-' + m.state + '-' + m.text.length;
+        metrics(m, root);
+        root.dataset.key = messageKey(m);
         return root;
       }
       function render(chat, initial) {
@@ -1538,13 +1692,12 @@
         chat.messages.forEach((m, i) => {
           const prev = root.children[i];
           if (!prev) root.append(message(m));
-          else if (prev.dataset.key !== m.id + '-' + m.state + '-' + m.text.length)
-            prev.replaceWith(message(m));
+          else if (prev.dataset.key !== messageKey(m)) prev.replaceWith(message(m));
           if (m.state === 'running') {
             const seconds = Math.max(0, Math.floor(Date.now() / 1000 - m.time));
             const elapsed = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
             root.children[i].querySelector('.elapsed').textContent =
-              (m.text ? 'Ответ поступает · ' : 'Ждём ответа · ') + elapsed;
+              (m.approval ? 'Нужно решение · ' : m.text ? 'Ответ поступает · ' : 'Ждём ответа · ') + elapsed;
           }
         });
         busy(chat.active);
@@ -1814,9 +1967,17 @@
           state = await api();
           $('login').close();
           $('token').value = '';
+          const launch = new URLSearchParams(location.search).get('service');
           const sid = location.hash.slice(1);
           await openChat(state.chats.find((c) => c.id === sid)?.id || '');
-          if (!id && !provider('lm').models.length) {
+          if (!id && launch && provider(launch)) {
+            targets = [target(launch)];
+            drawTargets();
+            if (innerWidth <= 1110) drawer('right');
+            if (!targets[0].model && provider(launch).tools)
+              $('targets').querySelector('[title="Найти модели"]').click();
+            else if (!targets[0].model || provider(launch).url === '') settings(launch);
+          } else if (!id && !provider('lm').models.length) {
             try {
               const found = await api('/discover', { provider: 'lm' });
               if (!id && targets[0]?.provider === 'lm' && !targets[0].model) {

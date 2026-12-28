@@ -279,6 +279,7 @@ class Bridge:
             {
                 "now": time.time(),
                 "chat_active": len(self.inbox.tasks),
+                "network": self.inbox.topology() if _is_loopback(request.remote) else {},
                 "name": self.cfg.name,
                 "version": __version__,
                 "pid": os.getpid(),

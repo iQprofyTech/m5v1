@@ -17,7 +17,11 @@ PRESETS = {
     "lm": ("LM Studio", "http://127.0.0.1:1234/v1", []),
     "ollama": ("Ollama", "http://127.0.0.1:11434/v1", []),
     "unsloth": ("Unsloth Studio", "http://127.0.0.1:8888/v1", []),
-    "deepseek": ("DeepSeek", "https://api.deepseek.com", ["deepseek-flash", "deepseek-v4-pro"]),
+    "deepseek": (
+        "DeepSeek",
+        "https://api.deepseek.com",
+        ["deepseek-flash", "deepseek-v4-pro"],
+    ),
     "custom": ("Другой API", "", []),
     "codex": ("Codex CLI", None, ["default"]),
     "harness": ("DeepSeek Harness", None, ["headless"]),
@@ -33,7 +37,8 @@ def base_url(value):
         or url.query_string
         or url.fragment
         or not (
-            url.scheme == "https" or (url.scheme == "http" and url.host in ("127.0.0.1", "localhost", "::1"))
+            url.scheme == "https"
+            or (url.scheme == "http" and url.host in ("127.0.0.1", "localhost", "::1"))
         )
     ):
         raise ValueError("Укажите URL HTTPS или локальный HTTP")
@@ -79,22 +84,36 @@ async def discover(pid, provider, cfg):
     ):
         check(response)
         models = (await response.json(content_type=None))["data"]
-        return list(dict.fromkeys(m["id"] for m in models if "embedding" not in m["id"].lower()))[:200]
+        return list(
+            dict.fromkeys(m["id"] for m in models if "embedding" not in m["id"].lower())
+        )[:200]
 
 
-async def complete(provider, model, messages):
+async def complete(provider, model, messages, usage=None, include_usage=True):
     payload = {"model": model, "messages": messages, "stream": True}
+    if include_usage and usage is not None:
+        payload["stream_options"] = {"include_usage": True}
     async with (
         aiohttp.ClientSession(
             headers=headers(provider),
             timeout=aiohttp.ClientTimeout(total=600, sock_connect=10),
             read_bufsize=512 * 1024,
         ) as client,
-        client.post(provider["url"] + "/chat/completions", json=payload, allow_redirects=False) as response,
+        client.post(
+            provider["url"] + "/chat/completions", json=payload, allow_redirects=False
+        ) as response,
     ):
+        if response.status in (400, 422) and "stream_options" in payload:
+            response.close()
+            async for part in complete(provider, model, messages, usage, False):
+                yield part
+            return
         check(response)
         if response.content_type == "application/json":
-            yield (await response.json())["choices"][0]["message"]["content"]
+            body = await response.json()
+            if usage is not None:
+                usage.update(body.get("usage") or {})
+            yield body["choices"][0]["message"]["content"]
             return
         async for line in response.content:
             if not line.startswith(b"data:"):
@@ -103,6 +122,8 @@ async def complete(provider, model, messages):
             if data == b"[DONE]":
                 return
             chunk = json.loads(data)
+            if usage is not None:
+                usage.update(chunk.get("usage") or {})
             if chunk.get("error"):
                 raise ValueError("Сервер прервал генерацию")
             if chunk.get("choices"):
@@ -129,7 +150,9 @@ async def process(args, *, prompt="", cwd=None, env=None):
             child.kill()
             await child.wait()
     if child.returncode:
-        raise ValueError("Агент недоступен. Проверьте запуск и авторизацию в его приложении")
+        raise ValueError(
+            "Агент недоступен. Проверьте запуск и авторизацию в его приложении"
+        )
     return out.decode("utf-8", "replace").strip()
 
 
@@ -139,12 +162,22 @@ def harness_command():
         return [path, "--profile", "headless"], None
     root = Path(os.getenv("M5_DSH_DIR", Path.home() / "deepseek-harness"))
     if (root / "apps/cli/src/bin.ts").is_file() and shutil.which("node"):
-        return ["node", "--import", "tsx/esm", "apps/cli/src/bin.ts", "--profile", "headless"], root
+        return [
+            "node",
+            "--import",
+            "tsx/esm",
+            "apps/cli/src/bin.ts",
+            "--profile",
+            "headless",
+        ], root
     raise ValueError("Установите dsh или задайте M5_DSH_DIR")
 
 
 async def orca(*args):
-    exe = shutil.which("orca") or Path(os.getenv("LOCALAPPDATA", "")) / "Programs/orca/resources/bin/orca.exe"
+    exe = (
+        shutil.which("orca")
+        or Path(os.getenv("LOCALAPPDATA", "")) / "Programs/orca/resources/bin/orca.exe"
+    )
     if not Path(exe).is_file() or Path(exe).suffix.lower() in (".cmd", ".bat"):
         raise ValueError("Установите Orca CLI")
     raw = await process([exe, "agent", *args, "--json", "--environment", "local"])
@@ -177,7 +210,9 @@ async def native(pid, model, messages, cfg):
             ]
             if model != "default":
                 args.extend(["--model", model])
-            return await process([*args, "-"], prompt=prompt, cwd=work, env=agent_env(cfg.proxy))
+            return await process(
+                [*args, "-"], prompt=prompt, cwd=work, env=agent_env(cfg.proxy)
+            )
     if not re.fullmatch(r"orca_session_id:[\w-]{1,120}", model):
         raise ValueError("Нужен ID чата Orca вида orca_session_id:…")
     if len(prompt) > 14000:
@@ -185,7 +220,9 @@ async def native(pid, model, messages, cfg):
     receipt = await orca("send", model, prompt)
     status = await orca("wait", receipt["requestId"], "--timeout", "540")
     if status.get("outcome") != "success":
-        raise ValueError("Orca приняла запрос, ответ не подтверждён. Проверьте вкладку агента")
+        raise ValueError(
+            "Orca приняла запрос, ответ не подтверждён. Проверьте вкладку агента"
+        )
     result = await orca("read", model, "--limit", "8")
     entries = result.get("entries") or result.get("messages") or []
     for entry in reversed(entries):

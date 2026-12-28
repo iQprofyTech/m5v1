@@ -4,6 +4,7 @@ import json
 
 import pytest
 from aiohttp import FormData, web
+from m5bridge import local_tools
 from m5bridge.attachments import extract
 from m5bridge.config import Config
 from m5bridge.server import BRIDGE_KEY, create_app
@@ -24,6 +25,20 @@ async def setup(tmp_path, aiohttp_client, aiohttp_server):
     async def chat(request):
         data = await request.json()
         calls.append(data)
+        if data["model"] == "agent":
+            text = (
+                "ok"
+                if len(data["messages"]) > 2
+                else json.dumps({"tool": "write", "file": "notes.txt", "text": "test"})
+            )
+            return web.json_response(
+                {
+                    "choices": [{"message": {"content": text}}],
+                    "usage": {"prompt_tokens": 15, "completion_tokens": 6},
+                }
+            )
+        if data["model"] == "legacy" and "stream_options" in data:
+            return web.Response(status=422)
         if data["model"] == "broken":
             return web.Response(status=401)
         if data["model"] == "slow":
@@ -35,6 +50,10 @@ async def setup(tmp_path, aiohttp_client, aiohttp_server):
         for word in ("from ", data["model"]):
             line = json.dumps({"choices": [{"delta": {"content": word}}]})
             await reply.write(f"data: {line}\n\n".encode())
+        if data["model"] == "meter":
+            await reply.write(
+                b'data: {"choices":[],"usage":{"completion_tokens":12}}\n\n'
+            )
         await reply.write(b"data: [DONE]\n\n")
         return reply
 
@@ -46,17 +65,23 @@ async def setup(tmp_path, aiohttp_client, aiohttp_server):
     client = await aiohttp_client(create_app(cfg, {}, None, None))
     url = str(remote.make_url("/v1"))
     resp = await client.post(
-        "/api/chat/save", headers=AUTH, json={"provider": "lm", "url": url, "key": "private-secret"}
+        "/api/chat/save",
+        headers=AUTH,
+        json={"provider": "lm", "url": url, "key": "private-secret"},
     )
     assert resp.status == 200 and "private-secret" not in await resp.text()
     yield client, url, calls
     release.set()
 
 
-async def send(setup, models, sid="", files=(), **kwargs):
+async def send(setup, models, sid="", files=(), agent=False, **kwargs):
     client, url, _ = setup
     form = FormData()
-    targets = [{"provider": "lm", "url": url, "model": m, "role": "role " + m} for m in models]
+    targets = [
+        {"provider": "lm", "url": url, "model": m, "role": "role " + m} for m in models
+    ]
+    for t in targets:
+        t["agent"] = agent
     form.add_field(
         "data",
         json.dumps(dict(id=sid, text="Проверка", targets=targets, **kwargs)),
@@ -79,6 +104,109 @@ async def result(client, sid):
     pytest.fail("timeout")
 
 
+@pytest.mark.parametrize("allow", [True, False])
+async def test_approval(setup, tmp_path, allow):
+    client, _, calls = setup
+    sid = await send(setup, ["agent"], agent=True)
+    path = tmp_path / "chat-data/workspaces/lm/notes.txt"
+    for _ in range(100):
+        response = await client.get("/api/chat?id=" + sid, headers=AUTH)
+        msg = (await response.json())["messages"][-1]
+        if msg["approval"]:
+            break
+        await asyncio.sleep(0.01)
+    assert not path.exists()
+    assert msg["approval"]["action"]["file"] == "notes.txt"
+    assert (await (await client.get("/api/chat", headers=AUTH)).json())["running"][0][
+        "waiting"
+    ]
+    body = {"id": sid, "message": msg["id"], "nonce": "wrong", "allow": allow}
+    url = "/api/chat/decision"
+    assert (await client.post(url, headers=AUTH, json=body)).status == 409
+    body["nonce"] = msg["approval"]["nonce"]
+    assert (await client.post(url, json=body)).status == 401
+    assert (await client.post(url, headers=AUTH, json=body)).status == 200
+    msg = (await result(client, sid))[-1]
+    assert (await client.post(url, headers=AUTH, json=body)).status == 409
+    assert msg["state"] == "done" and not msg["stats"]["estimated"]
+    if allow:
+        assert (
+            path.read_text() == "test"
+            and "notes.txt" in calls[-1]["messages"][-1]["content"]
+        )
+        assert (
+            msg["text"] == "ok"
+            and msg["stats"]["output"] == 12
+            and msg["stats"]["input"] == 30
+        )
+        assert msg["stats"]["steps"] == ["write notes.txt"]
+    else:
+        assert not path.exists() and len(calls) == 1
+
+
+async def test_agent_opt_in_and_counts(setup):
+    client, _, _ = setup
+    sid = await send(setup, ["agent", "meter", "legacy"])
+    _, plain, meter, legacy = await result(client, sid)
+    assert "notes.txt" in plain["text"] and not plain["approval"]
+    assert meter["stats"]["output"] == 12 and not meter["stats"]["estimated"]
+    assert legacy["stats"]["estimated"] and legacy["text"] == "from legacy"
+
+
+def test_workspace(tmp_path):
+    folder = tmp_path / "chat-data/workspaces/lm"
+    local_tools.run(folder, {"tool": "write", "file": "a.txt", "text": "Привет"})
+    assert local_tools.run(folder, {"tool": "read", "file": "a.txt"}) == "Привет"
+    assert json.loads(local_tools.run(folder, {"tool": "list"})) == ["a.txt"]
+
+
+def test_reject_hardlink(tmp_path):
+    folder = tmp_path / "chat-data/workspaces/lm"
+    local_tools.run(folder, {"tool": "write", "file": "a.txt", "text": "test"})
+    link = folder / "second.txt"
+    try:
+        link.hardlink_to(folder / "a.txt")
+    except OSError as exc:
+        if getattr(exc, "winerror", None) in (1, 50):
+            pytest.skip("This filesystem cannot create hardlinks")
+        raise
+    with pytest.raises(ValueError):
+        local_tools.run(folder, {"tool": "read", "file": "second.txt"})
+
+
+async def test_active_map_and_stop(setup, tmp_path):
+    client, _, _ = setup
+    sid = await send(setup, ["agent"], agent=True)
+    for _ in range(100):
+        data = await (await client.get("/api/activity")).json()
+        if data["network"]["lm"]["waiting"]:
+            break
+        await asyncio.sleep(0.01)
+    assert data["network"]["lm"]["active"] == 1 and data["network"]["lm"]["waiting"]
+    assert "private-secret" not in json.dumps(data) and "notes.txt" not in json.dumps(
+        data
+    )
+    await client.post("/api/chat/stop", headers=AUTH, json={"id": sid})
+    assert (await result(client, sid))[-1]["state"] == "cancelled"
+    assert not (tmp_path / "chat-data/workspaces/lm/notes.txt").exists()
+    data = await (await client.get("/api/activity")).json()
+    assert data["network"]["lm"]["active"] == 0
+    assert data["network"]["lm"]["result"]["state"] == "cancelled"
+
+
+def test_tool_boundaries():
+    assert not local_tools.eligible({"id": "lm", "url": "https://example.com/v1"})
+    assert not local_tools.eligible({"id": "custom", "url": "http://localhost/v1"})
+    for op in [
+        {"tool": "read", "file": "../a.txt"},
+        {"tool": "write", "file": "a.cmd", "text": ""},
+        {"tool": "terminal", "command": "bash pwd && ls"},
+        {"tool": "list", "path": "/"},
+    ]:
+        with pytest.raises(ValueError):
+            local_tools.parse(json.dumps(op))
+
+
 async def test_auth_and_discovery(setup):
     client, url, _ = setup
     assert (await client.get("/api/chat")).status == 401
@@ -86,10 +214,14 @@ async def test_auth_and_discovery(setup):
     r = await client.post("/api/chat/discover", headers=AUTH, json={"provider": "lm"})
     assert (await r.json())["providers"][0]["models"] == ["test"]
     r = await client.post(
-        "/api/chat/save", headers=AUTH, json={"provider": "lm", "url": "http://example.org"}
+        "/api/chat/save",
+        headers=AUTH,
+        json={"provider": "lm", "url": "http://example.org"},
     )
     assert r.status == 400
-    r = await client.post("/api/chat/save", headers=AUTH, json={"provider": "lm", "url": url + "/new"})
+    r = await client.post(
+        "/api/chat/save", headers=AUTH, json={"provider": "lm", "url": url + "/new"}
+    )
     assert not (await r.json())["providers"][0]["secured"]
 
 
@@ -113,7 +245,9 @@ async def test_parallel_context_and_retry(setup):
     await send(setup, ["a", "new"], sid)
     await result(client, sid)
     assert len(next(c for c in calls if c["model"] == "new")["messages"]) == 2
-    assert [c for c in calls if c["model"] == "a"][-1]["messages"][2]["content"] == "from a"
+    assert [c for c in calls if c["model"] == "a"][-1]["messages"][2][
+        "content"
+    ] == "from a"
     await send(setup, [], sid, retry=messages[3]["id"])
     await result(client, sid)
     assert calls[-1]["model"] == "broken"
@@ -134,7 +268,9 @@ async def test_m5_model_switch_restart_delete(setup, aiohttp_client):
     cfg = client.app[BRIDGE_KEY].cfg
     await client.close()
     other = await aiohttp_client(create_app(cfg, {}, None, None))
-    r = await other.post("/api/text", headers=AUTH, json={"mode": "codex", "text": "m5 next"})
+    r = await other.post(
+        "/api/text", headers=AUTH, json={"mode": "codex", "text": "m5 next"}
+    )
     job = other.app[BRIDGE_KEY].jobs[(await r.json())["job"]]
     await job.task
     assert job.reply == "from " + selected and job.session == sid
@@ -189,5 +325,7 @@ def test_pdf_docx():
     assert extract("report.pdf", pdf.getvalue())["text"] == "Sales 42"
     doc = io.BytesIO()
     with ZipFile(doc, "w") as archive:
-        archive.writestr("word/document.xml", "<document><p><t>Привет</t></p></document>")
+        archive.writestr(
+            "word/document.xml", "<document><p><t>Привет</t></p></document>"
+        )
     assert extract("report.docx", doc.getvalue())["text"] == "Привет"
