@@ -405,8 +405,9 @@
         height: 20px;
       }
       #map {
+        container-type: inline-size;
         isolation: isolate;
-        background: radial-gradient(ellipse at 48% 49%, var(--sky) 0%, var(--middle) 44%, var(--outer) 78%);
+        background: radial-gradient(ellipse at 50% 44%, var(--sky) 0%, var(--middle) 44%, var(--outer) 78%);
         border-color: var(--edge);
       }
       #map .bar {
@@ -422,25 +423,6 @@
         background: var(--hover);
         color: var(--text);
       }
-      #map #fleetButton {
-        font-size: 12px;
-        min-height: 28px;
-        padding: 4px 10px;
-        color: var(--blue);
-        margin-right: 8px;
-      }
-      @media (max-width: 480px) {
-        #map #fleetButton {
-          font-size: 11px;
-          padding: 3px 6px;
-          margin-right: 0;
-        }
-      }
-      @media (max-width: 355px) {
-        #map #fleetButton {
-          display: none;
-        }
-      }
       #map .tools {
         gap: 0;
       }
@@ -451,6 +433,8 @@
         z-index: -1;
         background-image: radial-gradient(var(--dots) 0.8px, transparent 1px);
         background-size: 18px 18px;
+        background-position: center;
+        opacity: 0.62;
         mask-image: linear-gradient(transparent, #000 20%, #000 85%, transparent);
       }
       #map.full {
@@ -459,6 +443,19 @@
         z-index: 6;
         box-shadow: 0 0 0 50px var(--overlay);
       }
+      @media (max-height: 380px) {
+        #map.full {
+          inset: 0;
+          border-radius: 0;
+        }
+        #map.full #plane {
+          inset: 44px 0 32px;
+        }
+        #map.full .node,
+        #map.full #device {
+          height: 21%;
+        }
+      }
       #net {
         position: absolute;
         inset: 0;
@@ -466,108 +463,142 @@
         height: 100%;
         pointer-events: none;
       }
+
       #plane {
         position: absolute;
-        inset: 56px 0 38px;
+        inset: 50px 0 38px;
+        --side: clamp(14px, 4cqw, 92px);
+        --card: clamp(130px, 21.5cqw, 210px);
       }
-      .node {
+      .node,
+      #device {
         position: absolute;
-        transform: translate(-50%, -50%);
-        left: 84%;
-        width: clamp(125px, 20%, 185px);
-        height: 70px;
-        background: linear-gradient(110deg, var(--raised), var(--soft));
+        display: flex;
+        align-items: center;
+        gap: clamp(8px, 1.45cqw, 18px);
         border: 1px solid var(--edge);
+        background: linear-gradient(112deg, var(--raised), var(--soft));
         border-radius: 10px;
-        justify-content: flex-start;
-        padding: 0 clamp(10px, 1vw, 18px);
-        gap: 12px;
+        line-height: 1.2;
         text-align: left;
         color: var(--text);
+        white-space: nowrap;
       }
-      .node strong {
-        display: block;
-        font-size: 15px;
+      .node {
+        transform: translateY(-50%);
+        right: var(--side);
+        width: var(--card);
+        height: min(19%, 62px);
+        justify-content: flex-start;
+        padding: 0 clamp(10px, 1.7cqw, 22px);
+      }
+      .node.west {
+        left: var(--side);
+        right: auto;
+      }
+      .node strong,
+      #device strong {
+        font-size: clamp(13px, 1.6cqw, 15px);
         font-weight: 600;
+        display: block;
       }
-      .node .led {
-        font-size: 12px;
+      .node .led,
+      #device .led {
+        font-size: clamp(11px, 1.3cqw, 12px);
         margin-top: 3px;
         gap: 6px;
       }
-      .node .led:before {
+      .node .led:before,
+      #device .led:before {
         width: 5px;
         height: 5px;
+        box-shadow: none;
       }
       .node .i {
-        width: 28px;
-        height: 28px;
+        width: clamp(22px, 2.9cqw, 30px);
+        height: clamp(22px, 2.9cqw, 30px);
       }
+      .i.mark {
+        fill: currentColor;
+        stroke: none;
+      }
+      .mark.codex {
+        color: var(--blue);
+      }
+      .mark.claude {
+        color: var(--coral);
+      }
+      .mark.deepseek {
+        color: light-dark(#315fdf, #77a2ff);
+      }
+      .mark.lm {
+        color: light-dark(#7655c2, #b6a0fd);
+      }
+      .mark.unsloth {
+        color: light-dark(#926211, #e5bb75);
+      }
+      .mark.orca,
+      .mark.harness,
+      .mark.ollama {
+        color: var(--text);
+      }
+      .node:hover,
       .node.selected,
-      .node:hover {
-        border-color: var(--blue);
-        box-shadow:
-          0 0 24px #35d4f51c,
-          inset 0 0 18px #42cfea0d;
-        background: linear-gradient(120deg, var(--node), var(--soft));
+      .node.live {
+        border-color: var(--accent-edge);
+        background: linear-gradient(110deg, var(--node), var(--soft));
       }
-      .node.selected:after {
-        content: '';
-        position: absolute;
-        border-radius: 2px;
-        right: -2px;
-        top: 31%;
-        height: 38%;
-        width: 3px;
-        background: var(--blue);
-        box-shadow: 0 0 10px var(--blue);
+      .node.selected {
+        border-color: var(--blue);
+        box-shadow: 0 0 22px #35d4f516;
       }
       #n-claude.selected {
-        --blue: var(--coral);
-        background: linear-gradient(120deg, var(--danger), var(--soft));
-        box-shadow: 0 0 24px #ff8e6e13;
+        border-color: var(--coral);
+        background: linear-gradient(110deg, var(--danger), var(--soft));
+      }
+      .node.live {
+        border-color: var(--mint);
+      }
+      .node.live.approval {
+        border-color: var(--gold);
       }
       #device {
-        position: absolute;
-        left: 15%;
-        top: 50%;
+        left: 50%;
+        top: 87.5%;
         transform: translate(-50%, -50%);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 5px;
-        line-height: 1.2;
-      }
-      #device strong {
-        font-size: 16px;
-        font-weight: 600;
-        margin-top: 5px;
+        justify-content: center;
+        gap: 11px;
+        height: min(17%, 60px);
+        padding: 0 14px;
+        border-color: var(--accent-edge);
       }
       #deviceArt {
-        width: clamp(104px, 10.6vw, 171px);
+        color: var(--blue);
+        width: clamp(38px, 5.5cqw, 52px);
         height: auto;
-        filter: drop-shadow(0px 7px 8px var(--shadow));
-      }
-      #device .led {
-        font-size: 12px;
       }
       #coreLabel {
+        pointer-events: none;
         position: absolute;
         left: 50%;
-        top: calc(50% + var(--orbit, 120px));
         transform: translateX(-50%);
         white-space: nowrap;
         color: var(--canvasLabel);
         font: 600 12px var(--mono);
         letter-spacing: 0.16em;
-        text-shadow: 0 1px 5px var(--panel);
       }
       #foot {
         position: absolute;
-        inset: auto 21px 14px;
-        justify-content: space-between;
+        inset: auto 4% 10px;
+        gap: 16px;
         color: var(--dim);
-        font: 12px var(--mono);
+        font: 11px var(--mono);
+      }
+      #n-custom.live {
+        color: var(--mint);
+      }
+      #n-custom.approval {
+        color: var(--gold);
       }
       #foot .i {
         height: 15px;
@@ -575,6 +606,138 @@
       }
       #foot .row {
         gap: 7px;
+      }
+      #n-custom {
+        margin-left: auto;
+        font: 500 12px system-ui;
+        min-height: 26px;
+      }
+      #n-custom:hover {
+        color: var(--blue);
+      }
+      #s-custom {
+        font-size: 11px;
+        gap: 5px;
+      }
+      @container (max-width:650px) {
+        #plane {
+          --side: 2.6cqw;
+          --card: 26cqw;
+          inset: 49px 0 36px;
+        }
+        .node {
+          gap: 7px;
+          padding: 0 8px;
+          height: min(20%, 52px);
+        }
+        .node .i {
+          width: 20px;
+          height: 20px;
+        }
+        .node strong,
+        #device strong {
+          font-size: 12px;
+        }
+        .node .led,
+        #device .led {
+          font-size: 10px;
+          gap: 4px;
+        }
+        #foot {
+          inset: auto 3% 5px;
+          font-size: 10px;
+          gap: 8px;
+        }
+        #coreLabel {
+          font-size: 10px;
+          letter-spacing: 0.08em;
+        }
+        #device {
+          padding: 0 9px;
+          gap: 7px;
+        }
+      }
+      @container (max-width:485px) {
+        .node {
+          display: grid;
+          grid-template-columns: auto auto;
+          grid-template-rows: auto auto;
+          justify-content: center;
+          align-content: center;
+          gap: 3px 4px;
+          padding: 0;
+          height: min(21%, 52px);
+        }
+        .node > span {
+          display: contents;
+        }
+        .node .led {
+          margin: 0;
+          grid-column: span 2;
+          justify-content: center;
+        }
+        .node .i {
+          width: 16px;
+          height: 16px;
+        }
+        .node strong {
+          font-size: 11px;
+        }
+        #device {
+          padding: 0 7px;
+          height: 39px;
+        }
+        #device strong {
+          font-size: 11px;
+        }
+        #device strong span,
+        #edgeinfo {
+          display: none;
+        }
+        #deviceArt {
+          width: 32px;
+        }
+        #n-custom {
+          font-size: 11px;
+          gap: 5px;
+        }
+        #coreLabel {
+          left: auto;
+          right: 56px;
+          transform: none;
+        }
+      }
+      @container (max-width:365px) {
+        #version {
+          display: none;
+        }
+        #plane {
+          --card: 27cqw;
+          --side: 2cqw;
+        }
+        .node .i {
+          width: 14px;
+          height: 14px;
+        }
+        .node strong {
+          font-size: 10px;
+        }
+        #device {
+          gap: 4px;
+          padding: 0 5px;
+        }
+      }
+      @container (max-width:310px) {
+        #s-custom {
+          font-size: 0;
+          gap: 0;
+        }
+        #deviceArt {
+          width: 26px;
+        }
+        #coreLabel {
+          font-size: 9px;
+        }
       }
       #tabs {
         padding: 0 20px;
@@ -950,9 +1113,6 @@
         .labels {
           grid-template-columns: 110px 120px minmax(0, 1fr) 160px 20px;
         }
-        .node {
-          height: 82px;
-        }
       }
       @media (max-width: 1150px) {
         :root {
@@ -961,20 +1121,6 @@
         main {
           gap: 12px;
           grid-template-columns: minmax(0, 1fr) 350px;
-        }
-        .node {
-          width: 118px;
-          gap: 8px;
-          padding: 0 9px;
-        }
-        .node .i {
-          width: 22px;
-        }
-        .node strong {
-          font-size: 14px;
-        }
-        .node .led {
-          font-size: 11px;
         }
         .job,
         .labels {
@@ -1013,10 +1159,6 @@
         #hostRule {
           display: none;
         }
-        .node {
-          width: 21%;
-          padding-left: 12px;
-        }
       }
       @media (max-width: 600px) {
         :root {
@@ -1038,8 +1180,7 @@
         #clock,
         #expand,
         #edgeinfo,
-        .hideSmall,
-        #device .led:before {
+        .hideSmall {
           display: none;
         }
         .tools {
@@ -1059,47 +1200,6 @@
         }
         .title {
           font-size: 15px;
-        }
-        #plane {
-          inset: 41px 0 29px;
-        }
-        .node {
-          width: 22%;
-          height: 74px;
-          flex-direction: column;
-          justify-content: center;
-          gap: 0;
-          text-align: center;
-          padding: 0;
-          left: 86%;
-        }
-        .node strong {
-          font-size: 12px;
-        }
-        .node .led {
-          font-size: 10px;
-          justify-content: center;
-        }
-        .node .i {
-          height: 22px;
-          margin-bottom: 3px;
-        }
-        #deviceArt {
-          width: 66px;
-        }
-        #device strong,
-        #device .led {
-          font-size: 11px;
-        }
-        #device {
-          left: 14%;
-        }
-        #coreLabel {
-          font-size: 10px;
-        }
-        #foot {
-          font-size: 10px;
-          inset: auto 12px 11px;
         }
         #tabs {
           gap: 12px;
@@ -1191,10 +1291,18 @@
           padding: 0 8px;
         }
       }
+      @media (max-width: 360px) {
+        #demo .i {
+          display: none;
+        }
+        header .btn {
+          padding: 0 6px;
+        }
+      }
       #hub {
         position: absolute;
         left: 50%;
-        top: 47%;
+        top: var(--center);
         transform: translate(-50%, -50%);
         border-radius: 50%;
         width: var(--diameter);
@@ -1207,96 +1315,6 @@
         box-shadow:
           0 0 32px #53d9fc32,
           inset 0 0 25px #53d9fc22;
-      }
-      #coreLabel {
-        pointer-events: none;
-      }
-      #coreLabel:after {
-        content: '  ↗';
-        font-weight: 400;
-        letter-spacing: 0;
-      }
-      #plane .node {
-        height: min(16%, 50px);
-        width: min(23%, 178px);
-        gap: 10px;
-        padding: 0 12px;
-        left: 85%;
-        border-radius: 9px;
-      }
-      #plane .node.west {
-        left: 15%;
-        height: min(14%, 46px);
-      }
-      #plane .node strong {
-        font-size: 13px;
-      }
-      #plane .node .led {
-        margin-top: 1px;
-        font-size: 11px;
-      }
-      #plane .node .i {
-        height: 21px;
-        width: 21px;
-        color: var(--blue);
-      }
-      #plane .node.west .i {
-        color: var(--mint);
-      }
-      #plane .node.live.approval {
-        border-color: var(--gold);
-        box-shadow: 0 0 16px #f8b14519;
-      }
-      #plane .node.live {
-        border-color: var(--mint);
-      }
-      #device {
-        height: 34%;
-        justify-content: center;
-        gap: 2px;
-        left: 15%;
-      }
-      #deviceArt {
-        max-height: 62%;
-      }
-      #device strong {
-        margin: 0;
-        font-size: 13px;
-      }
-      #map {
-        container-type: inline-size;
-      }
-      @container (max-width:680px) {
-        #plane .node {
-          padding: 0;
-          gap: 0;
-          flex-direction: column;
-          text-align: center;
-          justify-content: center;
-          width: 25%;
-        }
-        #plane .node .i {
-          display: none;
-        }
-        #plane .node strong {
-          font-size: 12px;
-        }
-        #plane .node .led {
-          justify-content: center;
-          font-size: 10px;
-        }
-        #deviceArt {
-          width: 20cqw;
-        }
-        #device strong,
-        #device .led {
-          font-size: 10px;
-          white-space: nowrap;
-        }
-        #coreLabel {
-          font-size: 9px;
-          letter-spacing: 0.08em;
-        }
       }
       dialog:has(#fleet) {
         width: min(720px, 94vw);
@@ -1427,10 +1445,10 @@
       <section class="panel" id="map">
         <div class="bar">
           <h1 class="title"><i data-i="network"></i>Карта сети</h1>
+          <span id="coreLabel">M5 CORE</span>
           <span class="grow"></span>
           <div class="tools">
-            <button id="fleetButton" class="btn" title="Открыть центр агентов">Агенты ↗</button
-            ><button class="square" id="motion" title="Остановить анимацию" aria-label="Остановить анимацию">
+            <button class="square" id="motion" title="Остановить анимацию" aria-label="Остановить анимацию">
               <i data-i="pause"></i>
             </button>
             <button class="square" id="expand" title="Развернуть карту" aria-label="Развернуть карту">
@@ -1441,58 +1459,41 @@
         <canvas id="net" aria-hidden="true"></canvas>
         <div id="plane">
           <div id="device">
-            <svg id="deviceArt" viewBox="0 0 160 102" aria-label="M5Stack Cardputer ADV">
-              <defs>
-                <linearGradient id="frame" x2="0.5" y2="1">
-                  <stop stop-color="#f8faf2" />
-                  <stop offset="1" stop-color="#8596a1" />
-                </linearGradient>
-                <pattern id="keys" width="10.35" height="10.4" patternUnits="userSpaceOnUse" x="9" y="51">
-                  <rect width="9.3" height="9.3" rx="1.7" fill="#19222b" stroke="#64717b" stroke-width=".5" />
-                  <path d="M3 4h3m-2 2h2" stroke="#b2c4cd" stroke-width=".8" />
-                </pattern>
-                <pattern id="dots" width="4" height="4" patternUnits="userSpaceOnUse">
-                  <circle cx="2" cy="2" r="1" fill="#4a5358" />
-                </pattern>
-              </defs>
-              <rect x="3" y="7" width="154" height="93" rx="9" fill="#333e45" />
-              <rect x="3" y="2" width="154" height="94" rx="8" fill="url(#frame)" stroke="#d4e4e6" />
-              <rect x="9" y="7" width="74" height="40" rx="3" fill="#111a24" />
-              <rect x="14" y="10" width="64" height="34" rx="1" fill="#071624" />
-              <path d="M18 15h17m4 0h8M18 39h28m4 0h6M69 15h5" stroke="#4fe2ea" opacity=".8" />
+            <svg id="deviceArt" viewBox="0 0 56 36" fill="none" stroke="currentColor" aria-hidden="true">
+              <rect x="1" y="1" width="54" height="34" rx="4" stroke-width="1.6" />
+              <rect x="4.5" y="4.5" width="22" height="11" rx="1.5" stroke-width="1.3" />
               <path
-                d="M17 28h8l2-4 3 8 3-10 4 14 3-9h4l3-7 3 14 3-6h5l2-5 4 9 2-4h8"
-                stroke="#62f3ca"
-                stroke-width="1.4"
-                fill="none"
+                d="m8 8 2.5 2L8 12m5 0h5"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+                stroke-width="1.5"
               />
-              <text x="89" y="19" font-size="8" font-weight="900" fill="#101620">M5</text>
-              <text x="89" y="27" font-size="5" font-weight="700" fill="#253242">Cardputer</text>
-              <rect x="89" y="31" width="20" height="5" rx="1" fill="#f47b25" />
-              <rect x="117" y="10" width="32" height="31" rx="4" fill="url(#dots)" />
-              <rect x="7" y="49" width="146" height="44" rx="4" fill="#0b0f14" />
-              <rect x="9" y="51" width="143" height="41" rx="2" fill="url(#keys)" />
-              <g fill="#f58b36">
-                <rect x="9" y="51" width="9" height="9" rx="1.5" />
-                <rect x="143" y="72" width="9" height="9" rx="1.5" />
-              </g>
-              <rect x="60" y="82" width="41" height="9" rx="2" fill="#414b54" />
-              <path d="M72 88h15" stroke="#9eabb0" />
+              <path d="M30 6h6m-6 3h4" stroke-width="1.5" />
+              <path d="M30 14h6" stroke="var(--coral)" stroke-width="2" />
+              <path
+                d="M41 5h9m-9 3h9m-9 3h9m-9 3h9"
+                stroke-width="1.6"
+                stroke-linecap="round"
+                stroke-dasharray="0.1 2.9"
+              />
+              <path
+                d="M5 20h46M5 23.8h46M5 27.6h46M5 31.4h14m18 0h14"
+                stroke-width="2.2"
+                stroke-dasharray="2.2 1.45"
+              />
+              <path d="M19.6 31.4h16.8" stroke-width="2.2" />
             </svg>
-            <strong>Cardputer</strong><span id="devState" class="led off">Нет данных</span>
+            <span
+              ><strong>Cardputer<span> ADV</span></strong
+              ><span id="devState" class="led off">Нет данных</span></span
+            >
           </div>
-          <button id="hub" aria-label="Агенты и настройки" title="Открыть агентов и настройки"></button
-          ><span id="coreLabel">M5 CORE</span>
-          <button class="node" data-agent="codex" id="n-codex">
-            <i data-i="codex"></i><span><strong>Codex</strong><span class="led" id="s-codex"></span></span>
-          </button>
-          <button class="node" data-agent="claude" id="n-claude">
-            <i data-i="claude"></i><span><strong>Claude</strong><span class="led" id="s-claude"></span></span>
-          </button>
+          <button id="hub" aria-label="Агенты и настройки" title="Открыть агентов и настройки"></button>
         </div>
         <div id="foot" class="row">
           <span class="row"><i data-i="wifi"></i><span id="addr">—</span></span
-          ><span id="edgeinfo"></span><span id="version"></span>
+          ><span id="edgeinfo"></span><span id="version"></span
+          ><button id="n-custom"><i data-i="plug"></i>Свой API<span id="s-custom" class="led"></span></button>
         </div>
       </section>
       <section class="panel" id="tasks">
@@ -1604,32 +1605,54 @@
         mic: 'M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0m-7 7v4',
         shield: 'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM12 7v5m0 4h.1',
         key: 'M13 11a5 5 0 1 0-2-2l-8 8v4h4v-3h3v-3z',
+        plug: 'M8 3v5m8-5v5M5 8h14v4a7 7 0 0 1-14 0zM12 19v3',
+      };
+      /* Service marks from https://github.com/lobehub/lobe-icons
+      (except https://orca.dev/logo.svg and DeepSeek Harness apps/web/public/favicon.svg).
+MIT License
+
+Copyright (c) 2023 LobeHub
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+ */
+      const serviceMarks = {
         codex:
-          'M252.696 108.76C289.08 99.0102 326.139 110.262 351.012 135.082C384.964 126.023 422.686 134.81 449.319 161.442C475.953 188.076 484.738 225.801 475.679 259.75V259.753C500.503 284.626 511.752 321.686 502.005 358.069C492.257 394.45 463.982 420.921 430.049 430.052C420.92 463.983 394.451 492.258 358.068 502.006C321.687 511.753 284.624 500.5 259.752 475.68C225.799 484.74 188.077 475.954 161.445 449.321C134.812 422.688 126.024 384.963 135.084 351.014C110.261 326.14 99.0114 289.081 108.759 252.697C118.506 216.317 146.783 189.845 180.714 180.715C189.843 146.784 216.313 118.508 252.696 108.76ZM374.148 406.988C374.148 411.112 371.948 414.926 368.375 416.987L283.614 465.922C302.37 480.4 327.428 486.272 352.081 479.667C386.848 470.35 409.91 439.142 410.396 404.85V317.594C410.396 314.958 408.967 312.501 406.686 311.183L374.148 292.396V406.988ZM251.77 415.736C248.2 417.798 243.798 417.798 240.225 415.736L155.466 366.801C152.307 390.285 159.749 414.92 177.797 432.969H177.794C203.246 458.417 241.803 462.784 271.745 446.06L347.315 402.431C349.6 401.113 351.012 398.647 351.012 396.011V358.441L251.77 415.736ZM368.459 220.543C366.178 219.225 363.333 219.234 361.052 220.552L328.514 239.339L427.756 296.634C431.33 298.696 433.529 302.51 433.529 306.634V404.505C455.446 395.501 473.061 376.736 479.666 352.083C488.98 317.319 473.485 281.741 444.029 264.172L368.459 220.543ZM177.234 206.261C155.317 215.265 137.703 234.031 131.098 258.683C121.784 293.447 137.278 329.026 166.734 346.593L242.304 390.223C244.586 391.541 247.429 391.533 249.711 390.215L282.249 371.428L183.008 314.132C179.435 312.069 177.234 308.257 177.234 304.133V206.261ZM259.749 279.037V331.73L305.382 358.075L351.015 331.73V279.037L305.382 252.692L259.749 279.037ZM327.15 144.844C308.393 130.367 283.335 124.495 258.682 131.1C223.916 140.416 200.854 171.625 200.367 205.916V293.173C200.368 295.809 201.797 298.266 204.079 299.584L236.616 318.37V203.777C236.616 199.654 238.816 195.84 242.389 193.779L327.15 144.844ZM432.97 177.798C407.517 152.348 368.961 147.981 339.018 164.705L263.448 208.335C261.164 209.653 259.752 212.12 259.752 214.755V252.326L358.993 195.029C362.563 192.967 366.966 192.967 370.539 195.029L455.297 243.966C458.458 220.482 451.015 195.847 432.967 177.798H432.97Z',
+          '<svg class="i mark codex" aria-hidden="true" viewBox="0 0 24 24" fill-rule="evenodd"><path d="M8.086.457a6.105 6.105 0 013.046-.415c1.333.153 2.521.72 3.564 1.7a.117.117 0 00.107.029c1.408-.346 2.762-.224 4.061.366l.063.03.154.076c1.357.703 2.33 1.77 2.918 3.198.278.679.418 1.388.421 2.126a5.655 5.655 0 01-.18 1.631.167.167 0 00.04.155 5.982 5.982 0 011.578 2.891c.385 1.901-.01 3.615-1.183 5.14l-.182.22a6.063 6.063 0 01-2.934 1.851.162.162 0 00-.108.102c-.255.736-.511 1.364-.987 1.992-1.199 1.582-2.962 2.462-4.948 2.451-1.583-.008-2.986-.587-4.21-1.736a.145.145 0 00-.14-.032c-.518.167-1.04.191-1.604.185a5.924 5.924 0 01-2.595-.622 6.058 6.058 0 01-2.146-1.781c-.203-.269-.404-.522-.551-.821a7.74 7.74 0 01-.495-1.283 6.11 6.11 0 01-.017-3.064.166.166 0 00.008-.074.115.115 0 00-.037-.064 5.958 5.958 0 01-1.38-2.202 5.196 5.196 0 01-.333-1.589 6.915 6.915 0 01.188-2.132c.45-1.484 1.309-2.648 2.577-3.493.282-.188.55-.334.802-.438.286-.12.573-.22.861-.304a.129.129 0 00.087-.087A6.016 6.016 0 015.635 2.31C6.315 1.464 7.132.846 8.086.457zm-.804 7.85a.848.848 0 00-1.473.842l1.694 2.965-1.688 2.848a.849.849 0 001.46.864l1.94-3.272a.849.849 0 00.007-.854l-1.94-3.393zm5.446 6.24a.849.849 0 000 1.695h4.848a.849.849 0 000-1.696h-4.848z" opacity="1"/></svg>',
+        claude:
+          '<svg class="i mark claude" aria-hidden="true" viewBox="0 0 24 24" fill-rule="evenodd"><path d="M4.709 15.955l4.72-2.647.08-.23-.08-.128H9.2l-.79-.048-2.698-.073-2.339-.097-2.266-.122-.571-.121L0 11.784l.055-.352.48-.321.686.06 1.52.103 2.278.158 1.652.097 2.449.255h.389l.055-.157-.134-.098-.103-.097-2.358-1.596-2.552-1.688-1.336-.972-.724-.491-.364-.462-.158-1.008.656-.722.881.06.225.061.893.686 1.908 1.476 2.491 1.833.365.304.145-.103.019-.073-.164-.274-1.355-2.446-1.446-2.49-.644-1.032-.17-.619a2.97 2.97 0 01-.104-.729L6.283.134 6.696 0l.996.134.42.364.62 1.414 1.002 2.229 1.555 3.03.456.898.243.832.091.255h.158V9.01l.128-1.706.237-2.095.23-2.695.08-.76.376-.91.747-.492.584.28.48.685-.067.444-.286 1.851-.559 2.903-.364 1.942h.212l.243-.242.985-1.306 1.652-2.064.73-.82.85-.904.547-.431h1.033l.76 1.129-.34 1.166-1.064 1.347-.881 1.142-1.264 1.7-.79 1.36.073.11.188-.02 2.856-.606 1.543-.28 1.841-.315.833.388.091.395-.328.807-1.969.486-2.309.462-3.439.813-.042.03.049.061 1.549.146.662.036h1.622l3.02.225.79.522.474.638-.079.485-1.215.62-1.64-.389-3.829-.91-1.312-.329h-.182v.11l1.093 1.068 2.006 1.81 2.509 2.33.127.578-.322.455-.34-.049-2.205-1.657-.851-.747-1.926-1.62h-.128v.17l.444.649 2.345 3.521.122 1.08-.17.353-.608.213-.668-.122-1.374-1.925-1.415-2.167-1.143-1.943-.14.08-.674 7.254-.316.37-.729.28-.607-.461-.322-.747.322-1.476.389-1.924.315-1.53.286-1.9.17-.632-.012-.042-.14.018-1.434 1.967-2.18 2.945-1.726 1.845-.414.164-.717-.37.067-.662.401-.589 2.388-3.036 1.44-1.882.93-1.086-.006-.158h-.055L4.132 18.56l-1.13.146-.487-.456.061-.746.231-.243 1.908-1.312-.006.006z" opacity="1"/></svg>',
+        deepseek:
+          '<svg class="i mark deepseek" aria-hidden="true" viewBox="0 0 24 24" fill-rule="evenodd"><path d="M23.748 4.482c-.254-.124-.364.113-.512.234-.051.039-.094.09-.137.136-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.156-.708-.311-.955-.65-.172-.241-.219-.51-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.093.172.187.129.323-.082.28-.18.552-.266.833-.055.179-.137.217-.329.14a5.526 5.526 0 01-1.736-1.18c-.857-.828-1.631-1.742-2.597-2.458a11.365 11.365 0 00-.689-.471c-.985-.957.13-1.743.388-1.836.27-.098.093-.432-.779-.428-.872.004-1.67.295-2.687.684a3.055 3.055 0 01-.465.137 9.597 9.597 0 00-2.883-.102c-1.885.21-3.39 1.102-4.497 2.623C.082 8.606-.231 10.684.152 12.85c.403 2.284 1.569 4.175 3.36 5.653 1.858 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.133-.284 4.994-1.86.47.234.962.327 1.78.397.63.059 1.236-.03 1.705-.128.735-.156.684-.837.419-.961-2.155-1.004-1.682-.595-2.113-.926 1.096-1.296 2.746-2.642 3.392-7.003.05-.347.007-.565 0-.845-.004-.17.035-.237.23-.256a4.173 4.173 0 001.545-.475c1.396-.763 1.96-2.015 2.093-3.517.02-.23-.004-.467-.247-.588zM11.581 18c-2.089-1.642-3.102-2.183-3.52-2.16-.392.024-.321.471-.235.763.09.288.207.486.371.739.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.167-1.361-.802-2.5-1.86-3.301-3.307-.774-1.393-1.224-2.887-1.298-4.482-.02-.386.093-.522.477-.592a4.696 4.696 0 011.529-.039c2.132.312 3.946 1.265 5.468 2.774.868.86 1.525 1.887 2.202 2.891.72 1.066 1.494 2.082 2.48 2.914.348.292.625.514.891.677-.802.09-2.14.11-3.054-.614zm1-6.44a.306.306 0 01.415-.287.302.302 0 01.2.288.306.306 0 01-.31.307.303.303 0 01-.304-.308zm3.11 1.596c-.2.081-.399.151-.59.16a1.245 1.245 0 01-.798-.254c-.274-.23-.47-.358-.552-.758a1.73 1.73 0 01.016-.588c.07-.327-.008-.537-.239-.727-.187-.156-.426-.199-.688-.199a.559.559 0 01-.254-.078c-.11-.054-.2-.19-.114-.358.028-.054.16-.186.192-.21.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.391.451.462.576.685.914.176.265.336.537.445.848.067.195-.019.354-.25.452z" opacity="1"/></svg>',
+        harness:
+          '<svg class="i mark harness" aria-hidden="true" viewBox="0 0 50 50" fill-rule="nonzero"><path d="M48.8354 10.0479C48.3232 9.79199 48.1025 10.2798 47.8032 10.5278C47.7007 10.6079 47.6143 10.7119 47.5273 10.8076C46.7793 11.624 45.9048 12.1597 44.7622 12.0957C43.0923 12 41.666 12.5356 40.4058 13.8398C40.1377 12.2319 39.2476 11.272 37.8926 10.6558C37.1836 10.3359 36.4668 10.0156 35.9702 9.31982C35.6235 8.82373 35.5293 8.27197 35.356 7.72754C35.2456 7.3999 35.1353 7.06396 34.7651 7.00781C34.3633 6.94385 34.2056 7.2876 34.0479 7.57568C33.418 8.75195 33.1733 10.0479 33.1973 11.3599C33.2524 14.312 34.4736 16.6641 36.8999 18.3359C37.1758 18.5278 37.2466 18.7197 37.1597 19C36.9946 19.5757 36.7974 20.1357 36.624 20.7119C36.5137 21.0801 36.3486 21.1597 35.9624 21C34.6309 20.4321 33.481 19.5918 32.4644 18.5757C30.7393 16.8721 29.1792 14.9917 27.2334 13.52C26.7764 13.1758 26.3193 12.856 25.8467 12.5518C23.8618 10.584 26.1069 8.96777 26.627 8.77588C27.1704 8.57568 26.8159 7.8877 25.0591 7.896C23.3022 7.90381 21.6953 8.50391 19.647 9.30371C19.3477 9.42383 19.0322 9.51172 18.7095 9.58398C16.8501 9.22363 14.9199 9.14355 12.9033 9.37598C9.10596 9.80762 6.07275 11.6396 3.84326 14.7681C1.16455 18.5278 0.53418 22.7998 1.30664 27.2559C2.11768 31.9521 4.46582 35.8398 8.07373 38.8799C11.8159 42.0322 16.1255 43.5762 21.041 43.2803C24.0269 43.104 27.3516 42.6963 31.1016 39.4561C32.0469 39.936 33.0396 40.1279 34.686 40.272C35.9546 40.3921 37.1758 40.208 38.1211 40.0078C39.6021 39.688 39.4995 38.2881 38.9639 38.0322C34.623 35.9678 35.5762 36.8081 34.71 36.1279C36.9155 33.4639 40.2402 30.6958 41.54 21.728C41.6426 21.0161 41.5557 20.5679 41.54 19.9917C41.5322 19.6396 41.6108 19.5039 42.0049 19.4639C43.0923 19.3359 44.1479 19.0317 45.1167 18.4878C47.9292 16.9199 49.064 14.3438 49.3315 11.2559C49.3711 10.7837 49.3237 10.2959 48.8354 10.0479ZM24.3262 37.8398C20.1196 34.4639 18.0791 33.3521 17.2358 33.3999C16.4482 33.4482 16.5898 34.3682 16.7632 34.9678C16.9443 35.5601 17.1812 35.9683 17.5117 36.4878C17.7402 36.832 17.8979 37.3442 17.2832 37.728C15.9282 38.584 13.5728 37.4399 13.4624 37.3838C10.7207 35.7358 8.42822 33.5601 6.81348 30.584C5.25342 27.7197 4.34766 24.6479 4.19775 21.3677C4.1582 20.5757 4.38672 20.2959 5.15869 20.1519C6.17529 19.96 7.22314 19.9199 8.23926 20.0718C12.5327 20.7119 16.1885 22.6719 19.2529 25.7759C21.002 27.5439 22.3252 29.6558 23.6885 31.7202C25.1377 33.9121 26.6978 36 28.6831 37.7119C29.3843 38.312 29.9434 38.7681 30.479 39.104C28.8643 39.2881 26.1699 39.3281 24.3262 37.8398ZM26.3433 24.6001C26.3433 24.248 26.6191 23.9678 26.9658 23.9678C27.0444 23.9678 27.1152 23.9839 27.1782 24.0078C27.2651 24.04 27.3438 24.0879 27.4067 24.1602C27.5171 24.272 27.5801 24.4321 27.5801 24.6001C27.5801 24.9521 27.3042 25.2319 26.9575 25.2319C26.6108 25.2319 26.3433 24.9521 26.3433 24.6001ZM32.6064 27.8799C32.2046 28.0479 31.8027 28.1919 31.4165 28.208C30.8179 28.2397 30.1641 27.9922 29.8096 27.688C29.2583 27.2158 28.8643 26.9521 28.6987 26.1279C28.6279 25.7759 28.6675 25.2319 28.7305 24.9199C28.8721 24.248 28.7144 23.8159 28.2495 23.4238C27.8716 23.104 27.3911 23.0161 26.8633 23.0161C26.666 23.0161 26.4849 22.9277 26.3511 22.856C26.1304 22.7441 25.9492 22.4639 26.1226 22.1201C26.1777 22.0078 26.4458 21.7358 26.5088 21.688C27.2256 21.272 28.0527 21.4077 28.8169 21.7197C29.5259 22.0161 30.0615 22.5601 30.834 23.3281C31.6216 24.2559 31.7632 24.5117 32.2124 25.208C32.5669 25.752 32.8901 26.312 33.1104 26.9521C33.2446 27.3521 33.0713 27.6802 32.6064 27.8799Z" opacity="1.000000"/></svg>',
+        lm: '<svg class="i mark lm" aria-hidden="true" viewBox="0 0 24 24" fill-rule="evenodd"><path d="M2.84 2a1.273 1.273 0 100 2.547h14.107a1.273 1.273 0 100-2.547H2.84zM7.935 5.33a1.273 1.273 0 000 2.548H22.04a1.274 1.274 0 000-2.547H7.935zM3.624 9.935c0-.704.57-1.274 1.274-1.274h14.106a1.274 1.274 0 010 2.547H4.898c-.703 0-1.274-.57-1.274-1.273zM1.273 12.188a1.273 1.273 0 100 2.547H15.38a1.274 1.274 0 000-2.547H1.273zM3.624 16.792c0-.704.57-1.274 1.274-1.274h14.106a1.273 1.273 0 110 2.547H4.898c-.703 0-1.274-.57-1.274-1.273zM13.029 18.849a1.273 1.273 0 100 2.547h9.698a1.273 1.273 0 100-2.547h-9.698z" opacity=".3"/><path d="M2.84 2a1.273 1.273 0 100 2.547h10.287a1.274 1.274 0 000-2.547H2.84zM7.935 5.33a1.273 1.273 0 000 2.548H18.22a1.274 1.274 0 000-2.547H7.935zM3.624 9.935c0-.704.57-1.274 1.274-1.274h10.286a1.273 1.273 0 010 2.547H4.898c-.703 0-1.274-.57-1.274-1.273zM1.273 12.188a1.273 1.273 0 100 2.547H11.56a1.274 1.274 0 000-2.547H1.273zM3.624 16.792c0-.704.57-1.274 1.274-1.274h10.286a1.273 1.273 0 110 2.547H4.898c-.703 0-1.274-.57-1.274-1.273zM13.029 18.849a1.273 1.273 0 100 2.547h5.78a1.273 1.273 0 100-2.547h-5.78z" opacity="1"/></svg>',
+        ollama:
+          '<svg class="i mark ollama" aria-hidden="true" viewBox="0 0 24 24" fill-rule="evenodd"><path d="M7.905 1.09c.216.085.411.225.588.41.295.306.544.744.734 1.263.191.522.315 1.1.362 1.68a5.054 5.054 0 012.049-.636l.051-.004c.87-.07 1.73.087 2.48.474.101.053.2.11.297.17.05-.569.172-1.134.36-1.644.19-.52.439-.957.733-1.264a1.67 1.67 0 01.589-.41c.257-.1.53-.118.796-.042.401.114.745.368 1.016.737.248.337.434.769.561 1.287.23.934.27 2.163.115 3.645l.053.04.026.019c.757.576 1.284 1.397 1.563 2.35.435 1.487.216 3.155-.534 4.088l-.018.021.002.003c.417.762.67 1.567.724 2.4l.002.03c.064 1.065-.2 2.137-.814 3.19l-.007.01.01.024c.472 1.157.62 2.322.438 3.486l-.006.039a.651.651 0 01-.747.536.648.648 0 01-.54-.742c.167-1.033.01-2.069-.48-3.123a.643.643 0 01.04-.617l.004-.006c.604-.924.854-1.83.8-2.72-.046-.779-.325-1.544-.8-2.273a.644.644 0 01.18-.886l.009-.006c.243-.159.467-.565.58-1.12a4.229 4.229 0 00-.095-1.974c-.205-.7-.58-1.284-1.105-1.683-.595-.454-1.383-.673-2.38-.61a.653.653 0 01-.632-.371c-.314-.665-.772-1.141-1.343-1.436a3.288 3.288 0 00-1.772-.332c-1.245.099-2.343.801-2.67 1.686a.652.652 0 01-.61.425c-1.067.002-1.893.252-2.497.703-.522.39-.878.935-1.066 1.588a4.07 4.07 0 00-.068 1.886c.112.558.331 1.02.582 1.269l.008.007c.212.207.257.53.109.785-.36.622-.629 1.549-.673 2.44-.05 1.018.186 1.902.719 2.536l.016.019a.643.643 0 01.095.69c-.576 1.236-.753 2.252-.562 3.052a.652.652 0 01-1.269.298c-.243-1.018-.078-2.184.473-3.498l.014-.035-.008-.012a4.339 4.339 0 01-.598-1.309l-.005-.019a5.764 5.764 0 01-.177-1.785c.044-.91.278-1.842.622-2.59l.012-.026-.002-.002c-.293-.418-.51-.953-.63-1.545l-.005-.024a5.352 5.352 0 01.093-2.49c.262-.915.777-1.701 1.536-2.269.06-.045.123-.09.186-.132-.159-1.493-.119-2.73.112-3.67.127-.518.314-.95.562-1.287.27-.368.614-.622 1.015-.737.266-.076.54-.059.797.042zm4.116 9.09c.936 0 1.8.313 2.446.855.63.527 1.005 1.235 1.005 1.94 0 .888-.406 1.58-1.133 2.022-.62.375-1.451.557-2.403.557-1.009 0-1.871-.259-2.493-.734-.617-.47-.963-1.13-.963-1.845 0-.707.398-1.417 1.056-1.946.668-.537 1.55-.849 2.485-.849zm0 .896a3.07 3.07 0 00-1.916.65c-.461.37-.722.835-.722 1.25 0 .428.21.829.61 1.134.455.347 1.124.548 1.943.548.799 0 1.473-.147 1.932-.426.463-.28.7-.686.7-1.257 0-.423-.246-.89-.683-1.256-.484-.405-1.14-.643-1.864-.643zm.662 1.21l.004.004c.12.151.095.37-.056.49l-.292.23v.446a.375.375 0 01-.376.373.375.375 0 01-.376-.373v-.46l-.271-.218a.347.347 0 01-.052-.49.353.353 0 01.494-.051l.215.172.22-.174a.353.353 0 01.49.051zm-5.04-1.919c.478 0 .867.39.867.871a.87.87 0 01-.868.871.87.87 0 01-.867-.87.87.87 0 01.867-.872zm8.706 0c.48 0 .868.39.868.871a.87.87 0 01-.868.871.87.87 0 01-.867-.87.87.87 0 01.867-.872zM7.44 2.3l-.003.002a.659.659 0 00-.285.238l-.005.006c-.138.189-.258.467-.348.832-.17.692-.216 1.631-.124 2.782.43-.128.899-.208 1.404-.237l.01-.001.019-.034c.046-.082.095-.161.148-.239.123-.771.022-1.692-.253-2.444-.134-.364-.297-.65-.453-.813a.628.628 0 00-.107-.09L7.44 2.3zm9.174.04l-.002.001a.628.628 0 00-.107.09c-.156.163-.32.45-.453.814-.29.794-.387 1.776-.23 2.572l.058.097.008.014h.03a5.184 5.184 0 011.466.212c.086-1.124.038-2.043-.128-2.722-.09-.365-.21-.643-.349-.832l-.004-.006a.659.659 0 00-.285-.239h-.004z" opacity="1"/></svg>',
+        unsloth:
+          '<svg class="i mark unsloth" aria-hidden="true" viewBox="0 0 24 24" fill-rule="evenodd"><path d="m17.404 16.57-.044.046a.15.15 0 0 1-.074.042 9.6 9.6 0 0 0-1.756.62.13.13 0 0 1-.074.012l-.081-.01c-.326-.201-.786.303-.982.56l-.77.438q-.44-.52-.676-1.451-.052-.21-.335-.204c-.353.009-.86.495-1.133.78-.23.238-.606.585-.968.49a.15.15 0 0 1-.076-.047q-.195-.226-.235-.366c-.12-.401-.539-1.577-.981-1.601q-.154-.008-.346.195-.4.425-.522.561-.231.26-.341.297c-.944.316-.704-1.595-1.412-1.537-.399.032-.352.575-.342.888a.3.3 0 0 1-.05.174.3.3 0 0 1-.144.117c-.478.194-.728-.517-.805-.849A10.9 10.9 0 0 1 5 12.63a.043.043 0 0 0-.036-.045l-.003-.001a.05.05 0 0 0-.034.007.05.05 0 0 0-.02.03c-.043.16-.097.485-.29.532-.33.08-.38-.13-.377-.405.033-2.21.648-4.29 2.037-5.93 1.264-1.493 3.145-2.515 5.113-2.576l.588-.03a.5.5 0 0 0 .176-.042c.582-.256 1.805-.599 2.402-.305a.31.31 0 0 1 .165.34q-.01.042-.131.146-.06.052-.315.232a.04.04 0 0 0-.018.043.04.04 0 0 0 .033.033q.454.101.802.253c3.696 1.622 5.106 5.641 4.024 9.407q-.135.474-.395 1.194a1.5 1.5 0 0 1-.307.527.24.24 0 0 1-.147.077.23.23 0 0 1-.159-.036c-.189-.123-.128-.381-.107-.667a.03.03 0 0 0-.017-.031.04.04 0 0 0-.037 0q-.019.014-.03.05a6.4 6.4 0 0 1-.513 1.139m-.084-5.319a2.9 2.9 0 0 0-.776-1.696q-.213-.226-.912-.662c-.613-.383-1.06-.721-1.525-1.218a.14.14 0 0 0-.104-.046.14.14 0 0 0-.103.045c-.362.385-.475.948-.667 1.572-.062.204-.165.387-.398.354-.49-.07-.482-1.176-.44-1.528a.07.07 0 0 0-.017-.054.07.07 0 0 0-.052-.023.13.13 0 0 0-.083.032c-.155.133-.55.495-.8.534-.252.038-.338-.267-.304-.488q.056-.355.18-.752a.06.06 0 0 0-.082-.074 5.6 5.6 0 0 1-1.96.447.6.6 0 0 0-.13.02A3.15 3.15 0 0 0 7.254 9.09a.034.034 0 0 0 .034.051c.972-.164 2.249-.397 2.893.603.55.855.01 1.93-.947 2.12q-.313.064-1.132-.063a7 7 0 0 0-1.145-.08.054.054 0 0 0-.054.044l.001.026c.409 1.463 1.552 2.543 2.92 3.14 2.215.966 5.037.87 6.71-1.057a.06.06 0 0 0 .003-.073l-.02-.017c-.574-.308-1.284-.456-1.804-.644-.551-.2-.92-.717-.927-1.322-.014-1.137 1.166-1.718 2.159-1.287q.63.273 1.326.751a.03.03 0 0 0 .049-.029M9.568 10.11a.5.5 0 0 0-.283-.23.693.693 0 0 0-.88.897q.044.128.14.188c.046.03.102.038.158.024a.25.25 0 0 0 .143-.098c.187-.262.287-.381.666-.312a.173.173 0 0 0 .203-.161.17.17 0 0 0-.023-.094zm5.192 1.116c-.376.208-.494.751-.132 1.032a.17.17 0 0 0 .249-.038c.07-.102.163-.245.266-.302.102-.056.273-.06.397-.065a.17.17 0 0 0 .164-.19c-.045-.457-.568-.645-.944-.437" opacity="1"/><path d="M12.056 11.124c-.384-.082-.759.15-.836.517-.078.367.172.73.556.81.385.082.76-.15.836-.517.078-.366-.171-.73-.556-.81m-.359 1.674c.414.089.075.438.323.572.407.218.726-.087.97-.37a.18.18 0 0 1 .2-.052c.283.104.192.354.035.534-.444.505-1.141.605-1.668.167a.1.1 0 0 0-.041-.012.2.2 0 0 0-.042-.006c-.661.181-1.256-.198-1.45-.84-.07-.23-.05-.495.251-.472a.18.18 0 0 1 .16.13c.107.357.27.768.732.737.28-.019.115-.478.53-.388" opacity="1"/><path d="M9.188 23.67c1.792-4.372 6.09-7.451 11.107-7.451.978 0 1.928.117 2.838.337z" opacity=".5"/><path d="M12 0c6.627 0 12 5.373 12 12 0 1.61-.317 3.147-.893 4.55h-.002a12 12 0 0 0-4.032-.268.6.6 0 0 0 .14-.177c.2-.497.402-1.016.51-1.529.152-.715.358-1.456.405-2.17q.232-3.517-2.063-6.183-.775-.903-2.093-1.644c-.189-.106-.398-.163-.542-.252a.14.14 0 0 1-.058-.073c-.017-.05.017-.21-.003-.305q-.12-.565-.681-.718-.578-.158-.926-.134a6.3 6.3 0 0 0-1.833.423.4.4 0 0 1-.14.025 7.5 7.5 0 0 0-1.851.228 7.8 7.8 0 0 0-3.45 1.86 8.5 8.5 0 0 0-2.28 3.445c-.195.548-.31 1.232-.451 1.844-.114.49-.157 1.016-.19 1.527-.029.453.052 1.15.546 1.302q.094.03.156.057a.1.1 0 0 1 .036.029.1.1 0 0 1 .014.044c.048.94.185 1.948.59 2.76.322.644 1.198.881 1.733.306a.09.09 0 0 1 .108-.016.1.1 0 0 1 .028.028l.21.318q.007.011.015.019.694.58 1.432.17c.236-.132.489-.439.668-.672a.077.077 0 0 1 .132.02q.23.645.44 1.13c.116.265.366.494.65.57a1.27 1.27 0 0 0 1.178-.247q.265-.213.834-.76a.102.102 0 0 1 .17.057q.106.627.525 1.103a12.04 12.04 0 0 0-3.834 4.976l-.036.02C3.904 22.386 0 17.65 0 12 0 5.373 5.373 0 12 0" opacity="1"/><path d="M10.275 12.318a.2.2 0 0 1 .101.04.2.2 0 0 1 .06.09c.105.357.27.768.731.737.28-.018.116-.478.53-.388s.075.439.324.572c.406.218.725-.087.97-.37a.2.2 0 0 1 .091-.058.2.2 0 0 1 .108.006c.283.104.192.355.035.534-.444.505-1.141.605-1.668.167a.2.2 0 0 0-.041-.011.2.2 0 0 0-.042-.006c-.661.18-1.255-.198-1.45-.841-.07-.229-.05-.494.251-.472m1.781-1.195a.74.74 0 0 1 .452.299q.077.114.105.247a.65.65 0 0 1-.303.692.73.73 0 0 1-.79-.016.7.7 0 0 1-.3-.439.65.65 0 0 1 .303-.692.73.73 0 0 1 .533-.091" opacity="1"/><path d="M12.154 4.169c.582-.256 1.804-.598 2.402-.305a.31.31 0 0 1 .165.34q-.01.042-.131.147-.06.051-.316.231a.04.04 0 0 0-.016.043.04.04 0 0 0 .01.021q.01.009.022.012.454.102.802.253c3.696 1.622 5.106 5.642 4.024 9.407q-.136.474-.394 1.195a1.5 1.5 0 0 1-.308.526.25.25 0 0 1-.146.077.23.23 0 0 1-.16-.036c-.189-.124-.128-.381-.107-.667q.001-.01-.004-.018a.03.03 0 0 0-.014-.013.04.04 0 0 0-.018-.005.03.03 0 0 0-.018.006q-.019.012-.031.049a6.4 6.4 0 0 1-.512 1.138q-1.06.264-2.038.704c-.273-.157-.636.173-.86.432q-.464.256-.9.55-.428-.516-.659-1.429-.053-.21-.336-.204c-.352.009-.859.495-1.132.78-.23.238-.606.585-.968.49a.15.15 0 0 1-.076-.047q-.195-.226-.236-.366c-.119-.4-.538-1.577-.98-1.601q-.154-.008-.346.195-.4.424-.522.562-.231.258-.341.296c-.944.316-.704-1.595-1.412-1.536-.399.031-.352.574-.342.887a.31.31 0 0 1-.193.29c-.478.194-.73-.515-.806-.847A10.9 10.9 0 0 1 5 12.629a.05.05 0 0 0-.01-.03.04.04 0 0 0-.026-.015l-.003-.001a.05.05 0 0 0-.055.036c-.042.161-.096.485-.288.532-.33.081-.381-.13-.378-.404.033-2.21.648-4.289 2.037-5.93 1.264-1.492 3.146-2.515 5.114-2.576l.586-.03a.5.5 0 0 0 .177-.042m-.917 3.078a5.6 5.6 0 0 1-1.96.446.6.6 0 0 0-.13.02 3.15 3.15 0 0 0-1.893 1.375.04.04 0 0 0-.005.018q0 .01.005.018t.015.013a.04.04 0 0 0 .02.002c.971-.164 2.248-.397 2.892.603.55.855.01 1.93-.947 2.12q-.313.063-1.131-.063a7 7 0 0 0-1.146-.081l-.024.006a.055.055 0 0 0-.028.065c.408 1.462 1.55 2.542 2.92 3.139 2.214.966 5.036.871 6.708-1.056a.06.06 0 0 0 .014-.049l-.01-.024-.02-.018c-.574-.307-1.284-.455-1.804-.643a1.41 1.41 0 0 1-.928-1.323c-.013-1.136 1.167-1.717 2.16-1.287q.63.274 1.326.752a.03.03 0 0 0 .046-.011.03.03 0 0 0 .003-.018 2.9 2.9 0 0 0-.776-1.695q-.213-.228-.912-.663c-.612-.383-1.06-.721-1.525-1.218a.14.14 0 0 0-.047-.033.14.14 0 0 0-.057-.013.14.14 0 0 0-.104.045c-.361.385-.474.948-.666 1.572-.062.203-.165.387-.398.354-.49-.07-.482-1.176-.44-1.528a.07.07 0 0 0-.017-.054.07.07 0 0 0-.052-.022.13.13 0 0 0-.083.031c-.155.134-.55.495-.8.534-.252.038-.338-.268-.304-.488q.056-.355.181-.752a.1.1 0 0 0 0-.034.1.1 0 0 0-.017-.03.06.06 0 0 0-.032-.014.1.1 0 0 0-.034.004m4.467 4.416c-.045-.457-.567-.646-.944-.438-.376.208-.494.75-.132 1.032a.18.18 0 0 0 .133.035.2.2 0 0 0 .066-.024.2.2 0 0 0 .05-.05c.07-.101.163-.244.266-.301.102-.056.273-.06.397-.065a.2.2 0 0 0 .067-.016.2.2 0 0 0 .055-.043.17.17 0 0 0 .042-.13M9.284 9.88a.693.693 0 0 0-.88.897q.045.127.14.189.072.044.16.023a.25.25 0 0 0 .142-.097c.187-.263.287-.382.667-.313a.17.17 0 0 0 .172-.07.17.17 0 0 0 .03-.091.17.17 0 0 0-.023-.094l-.125-.215a.5.5 0 0 0-.283-.23" opacity="1"/></svg>',
+        orca: '<svg class="i mark orca" aria-hidden="true" viewBox="0 0 318.60232 202.66667" fill-rule="nonzero"><g transform="translate(-6.6666669,-70.666669)"><path d="m 177.81311,248.33334 c 23.82304,-41.29793 40.54045,-66.84626 49.51207,-75.66667 6.81685,-6.70196 10.07373,-8.7374 20.07265,-12.54475 34.57822,-13.16655 61.04674,-26.78733 72.37222,-37.24295 9.62924,-8.88966 9.34286,-9.01142 -23.43671,-9.964 -35.71756,-1.03796 -43.72989,0.42119 -62.17546,11.323 -16.72118,9.88265 -34.20103,30.11225 -42.74704,49.47157 -2.57353,5.82985 -14.81294,44.3056 -27.96399,87.90747 -2.86036,9.48343 -3.02466,11.71633 -0.86213,11.71633 0.44382,0 7.29659,-11.25 15.22839,-25 z m -65.14644,-8.32267 C 120,239.3326 130.5,237.50979 136,235.95998 c 5.5,-1.5498 12.25,-3.13783 15,-3.52895 2.75,-0.39111 5,-0.95485 5,-1.25275 0,-0.29789 2.15135,-7.58487 4.78078,-16.19328 8.49209,-27.80201 12.21334,-40.41629 21.13747,-71.65166 4.81891,-16.86667 11.23502,-39.185 14.25802,-49.596301 5.12803,-17.66103 5.74763,-23.07037 2.64253,-23.07037 -1.84887,0 -4.07048,6.908293 -16.72243,52.000001 -21.78975,77.65896 -20.80806,74.74393 -26.84794,79.72251 -7.5925,6.25838 -25.03916,14.82524 -36.10856,17.73044 -17.0947,4.48656 -33.410599,3.86724 -53.116765,-2.01622 -18.569242,-5.54403 -23.142662,-5.80284 -33.639754,-1.9037 -5.875424,2.18242 -9.864152,5.04363 -16.716684,11.99127 -4.95,5.0187 -9.0000001,10.02884 -9.0000001,11.13364 0,1.75174 5.9276921,2.00299 46.3333351,1.96383 25.483334,-0.0247 52.333338,-0.59969 59.666668,-1.27777 z M 252.69513,104.63708 c 12.18267,-3.48651 15.77304,-7.895503 9.63821,-11.835773 -10.19296,-6.546726 -36.19849,-1.77301 -41.19436,7.561863 -1.2556,2.3461 -0.98698,3.2037 1.68353,5.375 2.69471,2.19098 4.59991,2.47691 12.53928,1.88189 5.14899,-0.3859 12.94899,-1.72824 17.33334,-2.98298 z" opacity="1"/></g></svg>',
       };
       function icon(k) {
-        if (k === 'codex') {
-          // OpenAI Codex brand mark: https://openai.com/brand/ (Codex logo pack).
-          return (
-            '<svg class="i" aria-hidden="true" style="color:var(--blue);fill:currentColor;stroke:none" viewBox="100 100 411 411">' +
-            '<path fill-rule="evenodd" d="' +
-            paths.codex +
-            '"/></svg>'
-          );
-        }
-        const content =
-          k === 'claude'
-            ? Array.from(
-                { length: 12 },
-                (_, i) => '<path transform="rotate(' + (i * 30 + 10) + ' 12 12)" d="M12 2v10"/>',
-              ).join('')
-            : '<path d="' + (paths[k] || paths.pc) + '"/>';
         return (
-          '<svg class="i" aria-hidden="true" style="' +
-          (k === 'claude' ? 'color:var(--coral);stroke-width:2.4' : '') +
-          '" viewBox="0 0 24 24">' +
-          content +
-          '</svg>'
+          serviceMarks[k] ||
+          '<svg class="i" aria-hidden="true" viewBox="0 0 24 24"><path d="' +
+            (paths[k] || paths.pc) +
+            '"/></svg>'
         );
       }
       document.querySelectorAll('[data-i]').forEach((n) => (n.outerHTML = icon(n.dataset.i)));
@@ -1702,43 +1725,38 @@
         if (e.target === $('modal') && e.target.getBoundingClientRect().left > e.clientX) $('modal').close();
       };
 
+      // Row pairs share heights and mirrored connection angles.
       const channels = {
-        codex: ['Codex', 10],
-        claude: ['Claude', 30],
-        lm: ['LM Studio', 50, 'layers'],
-        ollama: ['Ollama', 70, 'orbit'],
-        unsloth: ['Unsloth', 90, 'zap'],
-        deepseek: ['DeepSeek', 8, 'waves'],
-        harness: ['Harness', 24, 'terminal'],
-        orca: ['Orca', 76, 'focus'],
-        custom: ['Свой API', 92, 'plug'],
+        codex: ['Codex', 'west', 0],
+        claude: ['Claude', 'west', 1],
+        deepseek: ['DeepSeek', 'west', 2],
+        harness: ['Harness', 'west', 3],
+        lm: ['LM Studio', 'east', 0],
+        ollama: ['Ollama', 'east', 1],
+        unsloth: ['Unsloth', 'east', 2],
+        orca: ['Orca', 'east', 3],
+        custom: ['Свой API', 'footer'],
       };
-      Object.assign(paths, {
-        layers: 'M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5',
-        orbit: 'M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M5 11Q-6 28 14 14T18 6',
-        zap: 'M14 2L4 14h7l-1 8 10-12h-7z',
-        waves: 'M2 8q5-6 10 0t10 0M2 13q5-6 10 0t10 0M2 18q5-6 10 0t10 0',
-        plug: 'M8 3v5m8-5v5M5 8h14v4a7 7 0 0 1-14 0zM12 19v3',
-      });
       const portsById = ['device', ...Object.keys(channels)];
-      for (const [pid, [name, top, glyph]] of Object.entries(channels)) {
-        let b = $('n-' + pid);
-        if (!b) {
-          b = document.createElement('button');
-          b.id = 'n-' + pid;
-          b.className = 'node';
-          b.innerHTML =
-            icon(glyph) +
-            '<span><strong>' +
-            name +
-            '</strong><span class="led" id="s-' +
-            pid +
-            '"></span></span>';
-          b.onclick = () => openFleet(pid);
-          $('plane').append(b);
+      for (const [pid, [name, side, row]] of Object.entries(channels)) {
+        if (side === 'footer') {
+          $('n-custom').onclick = () => openFleet(pid);
+          continue;
         }
-        b.classList.toggle('west', portsById.indexOf(pid) > 5);
-        b.style.top = top + '%';
+        const b = document.createElement('button');
+        b.id = 'n-' + pid;
+        b.className = 'node ' + side;
+        b.innerHTML =
+          icon(pid) +
+          '<span><strong>' +
+          name +
+          '</strong><span class="led" id="s-' +
+          pid +
+          '"></span></span>';
+        if (pid === 'codex' || pid === 'claude') b.dataset.agent = pid;
+        else b.onclick = () => openFleet(pid);
+        b.style.top = (row + 0.5) * 25 + '%';
+        $('plane').append(b);
       }
       function channelStatus(pid) {
         if (!connected) return ['Нет связи', 'off'];
@@ -1935,7 +1953,7 @@
           }),
         );
       }
-      $('fleetButton').onclick = $('hub').onclick = () => openFleet();
+      $('hub').onclick = () => openFleet();
       // Map geometry follows the real node bounds, including the expanded view.
       const canvas = $('net'),
         ctx = canvas.getContext('2d');
@@ -1957,15 +1975,19 @@
         canvas.height = h * d;
         ctx.setTransform(d, 0, 0, d, 0, 0);
         x = w * 0.5;
-        y = plane.top - box.top + plane.height * 0.47;
-        r = Math.min(w * 0.147, plane.height * 0.35, 260);
-        $('coreLabel').style.setProperty('--orbit', Math.round(r * 1.12 - plane.height * 0.03 + 5) + 'px');
+
+        const device = $('device').getBoundingClientRect();
+        const available = device.top - plane.top;
+        const center = (available - 12) / 2;
+        y = plane.top - box.top + center;
+        r = Math.max(0, Math.min(w * 0.16, (center - 4) / 1.12, 260));
+        $('hub').style.setProperty('--center', center + 'px');
         $('hub').style.setProperty('--diameter', r * 2.23 + 'px');
-        ports = portsById.map((pid, i) => {
-          const id = i ? 'n-' + pid : 'deviceArt';
-          const right = i > 0 && i <= 5;
-          const p = $(id).getBoundingClientRect();
-          return [(right ? p.left : p.right) - box.left + (right ? -2 : 2), p.top - box.top + p.height / 2];
+        ports = portsById.map((pid) => {
+          if (pid === 'device') return [x, device.top - box.top - 2];
+          const p = $('n-' + pid).getBoundingClientRect();
+          const west = channels[pid][1] === 'west';
+          return [(west ? p.right + 2 : p.left - 2) - box.left, p.top - box.top + p.height / 2];
         });
         draw(performance.now());
       }
@@ -2020,10 +2042,14 @@
       }
       const swarm = makeSwarm(200);
       // Cable sockets stay fixed while the rim rotates behind them.
-      const sockets = [180, -58, -31, 0, 31, 58, 238, 211, 149, 122].map((a) => [
-        Math.cos((a * Math.PI) / 180),
-        Math.sin((a * Math.PI) / 180),
-      ]);
+
+      const sockets = portsById.map((pid) => {
+        if (pid === 'device') return [0, 1];
+        if (pid === 'custom') return [0, -1];
+        const [, side, row] = channels[pid];
+        const angle = ((-30 + row * 26) * Math.PI) / 180;
+        return [(side === 'west' ? -1 : 1) * Math.cos(angle), Math.sin(angle)];
+      });
       let rotation = 0,
         pulseKey;
       function projectSwarm() {
@@ -2227,6 +2253,8 @@
       let core = { state: 'offline', working: [], routes: [], source: -1 };
       function drawLinks(elapsed, color, moving) {
         ports.forEach(([a, b], i) => {
+          if (portsById[i] === 'custom') return;
+
           const [u, v] = sockets[i],
             sx = x + u * r * 1.1,
             sy = y + v * r * 1.1;
@@ -2234,7 +2262,8 @@
             dy = b - sy;
           const on = connected && (i ? channelStatus(portsById[i])[1] !== 'off' : data.device?.online);
           const live = core.routes.includes(i);
-          const base = i === 2 ? (colors === lightColors ? '#b54e24' : '#ff9b76') : colors.running;
+          const base =
+            portsById[i] === 'claude' ? (colors === lightColors ? '#b54e24' : '#ff9b76') : colors.running;
           const col = live ? (core.state === 'running' ? base : color) : base;
           ctx.beginPath();
           ctx.moveTo(sx, sy);
@@ -2248,7 +2277,7 @@
                 ? '#a7c3d1'
                 : '#314550';
           ctx.stroke();
-          dot(sx, sy, live ? 3 : 2, on || live ? col : '#4a6575');
+          dot(sx, sy, live ? 3 : 1.7, on || live ? col : colors === lightColors ? '#94b1bf' : '#425d6d');
           if (live && moving) {
             // Input travels to the core, replies travel back to the originating device.
             const progress = result
@@ -2262,8 +2291,7 @@
               dot(px, py, 2.4, '#efffff');
             }
           }
-          dot(a, b, 3.8, on || live ? col : '#4a6575');
-          dot(a, b, 2, '#08101a');
+          dot(a, b, live ? 3.4 : 2.5, on || live ? col : colors === lightColors ? '#94b1bf' : '#425d6d');
         });
       }
       function draw(now) {
