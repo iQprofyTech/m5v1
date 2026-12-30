@@ -1660,6 +1660,7 @@ SOFTWARE.
       const names = {
         codex: 'Codex',
         claude: 'Claude',
+        model: 'Чат M5',
         window: 'Окно ПК',
         type: 'Клавиатура',
         desktop: 'Claude Desktop',
@@ -1737,6 +1738,7 @@ SOFTWARE.
         orca: ['Orca', 'east', 3],
         custom: ['Свой API', 'footer'],
       };
+      for (const [pid, [name]] of Object.entries(channels)) names[pid] = name;
       const portsById = ['device', ...Object.keys(channels)];
       for (const [pid, [name, side, row]] of Object.entries(channels)) {
         if (side === 'footer') {
@@ -2640,7 +2642,11 @@ SOFTWARE.
           'agentState',
           ...(a || ['codex', 'claude'].includes(agent)
             ? activity(agent)
-            : [data.window || 'Управление ПК', 'off']),
+            : channels[agent]
+              ? channelStatus(agent)
+              : agent === 'model'
+                ? ['Закреплённый чат', 'off']
+                : [data.window || 'Управление ПК', 'off']),
         );
         $('session').hidden = $('new').hidden = $('cmd').hidden = !['codex', 'claude'].includes(agent);
         $('sid').textContent = a?.session ? 'Сессия  ·  ' + a.session.slice(0, 8) : 'Выбрать сессию';

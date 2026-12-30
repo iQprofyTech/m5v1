@@ -95,6 +95,8 @@ class Inbox:
                 CREATE TABLE IF NOT EXISTS providers(id TEXT PRIMARY KEY, url TEXT, key TEXT, models TEXT);
                 CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY, title TEXT, updated REAL,
                     targets TEXT, pinned INTEGER DEFAULT 0);
+                CREATE TABLE IF NOT EXISTS device_chats(
+                    route TEXT PRIMARY KEY, chat TEXT REFERENCES chats(id) ON DELETE CASCADE);
                 CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT,
                     chat TEXT REFERENCES chats(id) ON DELETE CASCADE,
                     time REAL, role TEXT, text TEXT, files TEXT, target TEXT, state TEXT);
@@ -174,7 +176,7 @@ class Inbox:
                         if found
                         else "empty"
                     )
-                    if local_tools.eligible(p):
+                    if local_tools.eligible(p) or pid == "orca":
                         self.discovered[pid, p["url"]] = found
                 except (
                     aiohttp.ClientError,
@@ -517,15 +519,80 @@ class Inbox:
             task.add_done_callback(finished)
         return sid
 
-    async def device(self, text):
+    def device_routes(self):
+        """Only expose preconfigured destinations. Never accept a URL from the remote."""
+        routes = {}
+
+        def add(label, targets, sid=None):
+            identity = json.dumps([sid, targets], sort_keys=True)
+            key = uuid.uuid5(uuid.NAMESPACE_URL, identity).hex
+            routes[key] = (label, targets, sid)
+
         row = self.db.execute("SELECT id FROM chats WHERE pinned=1").fetchone()
-        if not row:
-            raise ValueError("Сначала закрепите чат в браузере кнопкой M5")
-        chat = self.chat(row[0])
-        sid = self.send({"id": row[0], "text": text, "targets": chat["targets"]}, [])
+        if row:
+            pinned = self.chat(row[0])
+            add("M5: " + pinned["title"][:42], pinned["targets"], row[0])
+        for pid in ("harness", "lm", "ollama", "unsloth", "deepseek", "orca", "custom"):
+            p = self.provider(pid)
+            status = self.network.get(pid, {}).get("status")
+            if status not in ("installed", "online", "configured"):
+                continue
+            models = self.discovered.get((pid, p["url"]), p["models"])
+            for model in models[:24]:
+                name = {"lm": "LM", "custom": "API", "unsloth": "Unsloth"}.get(
+                    pid, p["name"]
+                )
+                label = (
+                    "Harness"
+                    if pid == "harness"
+                    else name + " " + model.removeprefix("orca_session_id:")
+                )
+                add(label[:80], [{"provider": pid, "model": model, "url": p["url"]}])
+        return routes
+
+    async def device(self, text, route="", new=False, steps=None):
+        if route:
+            if route not in (routes := self.device_routes()):
+                raise ValueError("Канал изменён или недоступен. Нажмите Fn+A")
+            label, targets, sid = routes[route]
+            if steps is not None:
+                steps.append(label)
+                if any(t.get("agent") for t in targets):
+                    steps.append("Действия подтверждайте в чате ПК")
+            if not sid:
+                row = self.db.execute(
+                    "SELECT chat FROM device_chats WHERE route=?", (route,)
+                ).fetchone()
+                if (
+                    row
+                    and not new
+                    and self.chat(row[0])["targets"] == self.targets(targets)
+                ):
+                    sid = row[0]
+            created = not sid
+        else:
+            row = self.db.execute("SELECT id FROM chats WHERE pinned=1").fetchone()
+            if not row:
+                raise ValueError("Сначала закрепите чат в браузере кнопкой M5")
+            sid = row[0]
+            targets = self.chat(sid)["targets"]
+            created = False
+        sid = self.send({"id": sid, "text": text, "targets": targets}, [])
+        if created:
+            with self.db:
+                self.db.execute(
+                    "INSERT OR REPLACE INTO device_chats VALUES(?,?)", (route, sid)
+                )
         results = await asyncio.gather(*self.tasks[sid], return_exceptions=True)
+        if (
+            route
+            and len(results) == 1
+            and isinstance(results[0], tuple)
+            and results[0][0] == "error"
+        ):
+            raise ValueError(results[0][1])
         replies = []
-        for t, result in zip(chat["targets"], results):
+        for t, result in zip(targets, results):
             if isinstance(result, tuple) and result[0] != "cancelled":
                 label = t["model"] + "\n" if len(results) > 1 else ""
                 replies.append(label + result[1])

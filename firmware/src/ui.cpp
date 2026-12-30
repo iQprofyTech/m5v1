@@ -94,7 +94,9 @@ void uiStatusBar(const String& left, const String& right, uint16_t leftColor) {
   d.setFont(kFont);
   d.setTextColor(leftColor, 0x18E3);
   d.setTextDatum(top_left);
+  d.setClipRect(0, 0, kW - d.textWidth(right) - 6, kBarH);
   d.drawString(left, 2, 1);
+  d.clearClipRect();
   d.setTextColor(TFT_LIGHTGREY, 0x18E3);
   d.setTextDatum(top_right);
   d.drawString(right, kW - 2, 1);

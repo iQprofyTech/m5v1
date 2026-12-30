@@ -16,6 +16,10 @@ void cfgLoad() {
   gCfg.remoteUrl = p.getString("remote", "");
   uint8_t mode = p.getUChar("mode", 0);
   gCfg.mode = static_cast<Mode>(mode < kModeCount ? mode : 0);
+  gCfg.target = p.getString("target", "");
+  gCfg.targetLabel = p.getString("label", "");
+  gCfg.voiceInput = p.getBool("voiceIn", false);
+  gCfg.speak = p.getBool("speak", false);
   String wifiJson = p.getString("wifi", "[]");
   p.end();
 
@@ -45,6 +49,10 @@ void cfgSave() {
   p.putString("lan", gCfg.lanUrl);
   p.putString("remote", gCfg.remoteUrl);
   p.putUChar("mode", static_cast<uint8_t>(gCfg.mode));
+  p.putString("target", gCfg.target);
+  p.putString("label", gCfg.targetLabel);
+  p.putBool("voiceIn", gCfg.voiceInput);
+  p.putBool("speak", gCfg.speak);
   p.putString("wifi", wifiJson);
   p.end();
 }
@@ -113,6 +121,9 @@ String cfgInfoJson() {
   doc["version"] = M5V1_VERSION;
   JsonArray nets = doc["wifi"].to<JsonArray>();
   for (const auto& w : gCfg.wifi) nets.add(w.ssid);  // never print passwords
+  doc["mode"] = static_cast<uint8_t>(gCfg.mode);
+  doc["voice_input"] = gCfg.voiceInput;
+  doc["speak"] = gCfg.speak;
   doc["token_set"] = !gCfg.token.isEmpty();
   doc["lan_url"] = gCfg.lanUrl;
   doc["remote_url"] = gCfg.remoteUrl;

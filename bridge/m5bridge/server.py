@@ -38,22 +38,21 @@ import os
 import secrets
 import time
 import wave
-from pathlib import Path
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
-from aiohttp import web
+from aiohttp import ClientError, web
 
-from . import __version__
+from . import __version__, pc, speech
 from .agent import AgentCancelled, AgentError, describe_tool
 from .config import Config
 from .inbox import Inbox
-from . import pc
 
 log = logging.getLogger(__name__)
 
 MAX_AUDIO_SECONDS = 60
-MODES = ("agent", "claude", "codex", "desktop", "window", "type")
+MODES = ("agent", "claude", "codex", "desktop", "window", "type", "model")
 AGENT_MODES = ("claude", "codex")
 CONFIRM_TIMEOUT = 120
 APPROVAL_TIMEOUT = 180
@@ -158,7 +157,7 @@ class Bridge:
         limit = self.cfg.max_reply_chars
         return text if len(text) <= limit else text[: limit - 1] + "…"
 
-    async def _process(self, job: Job, *, pcm: bytes | None, rate: int, text: str, new: bool) -> None:
+    async def _process(self, job: Job, *, pcm: bytes | None, rate: int, text: str, new: bool, route: str = "") -> None:
         try:
             if pcm is not None:
                 job.state = "transcribing"
@@ -174,14 +173,17 @@ class Bridge:
                     job.state = "confirm"
                     try:
                         await asyncio.wait_for(job.confirmed.wait(), CONFIRM_TIMEOUT)
-                    except asyncio.TimeoutError:
+                    except TimeoutError:
                         job.state, job.error = "cancelled", "не подтверждено"
                         return
             else:
                 job.transcript = text
 
             job.state = "running"
-            if (job.mode in ("codex", "claude") and job.source != "panel"
+            if route:
+                job.session, reply = await self.inbox.device(text, route, new, job.steps)
+                job.reply = self._clip(reply)
+            elif (job.mode in ("codex", "claude") and job.source != "panel"
                     and text.lower().startswith("m5 ")):
                 job.source = "m5chat"
                 try:
@@ -329,6 +331,46 @@ class Bridge:
             }
         )
 
+    async def _refresh_routes(self):
+        self.inbox.topology()
+        if self.inbox.probe:
+            await asyncio.shield(self.inbox.probe)
+        return self.inbox.device_routes()
+
+    async def device_targets(self, request):
+        routes = await self._refresh_routes()
+        return web.json_response({
+            "speech": speech.engine(),
+            "targets": [{"id": key, "label": item[0]} for key, item in routes.items()],
+        })
+
+    async def _destination(self, mode, data):
+        if mode != "model":
+            return mode, ""
+        route = data.get("target")
+        routes = await self._refresh_routes()
+        if not isinstance(route, str) or route not in routes:
+            raise web.HTTPConflict(text="Канал изменился, обновите список Fn+A")
+        _, targets, pinned = routes[route]
+        return ("model" if pinned else targets[0]["provider"]), route
+
+    async def speak(self, request):
+        if "id" in request.match_info:
+            job = self._job(request)
+            if job.state != "done" or not job.reply:
+                raise web.HTTPConflict(text="Нет готового ответа")
+            text = job.reply
+        else:
+            text = "Привет! Это голос Кардпьютера. Связь с мостом установлена."
+        try:
+            pcm = await speech.synthesize(text)
+        except ValueError as exc:
+            raise web.HTTPServiceUnavailable(text=str(exc)) from None
+        except (ClientError, OSError, TimeoutError):
+            raise web.HTTPServiceUnavailable(text="Голос недоступен") from None
+        return web.Response(body=pcm, content_type="application/octet-stream",
+                            headers={"X-Sample-Rate": str(speech.RATE), "Cache-Control": "no-store"})
+
     async def voice(self, request: web.Request) -> web.Response:
         mode = request.query.get("mode", "agent")
         if mode not in MODES:
@@ -354,9 +396,10 @@ class Bridge:
         log.info("voice: %.1fs of audio, peak=%d rms=%.0f, mode=%s", samples.size / rate, peak, rms, mode)
         self._save_last_clip(pcm, rate)
 
+        mode, route = await self._destination(mode, request.query)
         job = self._new_job(mode)
         job.source = "voice"
-        self._start(job, pcm=pcm, rate=rate, text="", new=request.query.get("new") == "1")
+        self._start(job, route=route, pcm=pcm, rate=rate, text="", new=request.query.get("new") == "1")
         return web.json_response({"job": job.id})
 
     async def text(self, request: web.Request) -> web.Response:
@@ -368,9 +411,10 @@ class Bridge:
         mode = data.get("mode", "agent")
         if not text or mode not in MODES:
             raise web.HTTPBadRequest(text="text and mode required")
+        mode, route = await self._destination(mode, data)
         job = self._new_job(mode)
         job.source = "panel" if request.headers.get("X-M5-Dashboard") else "text"
-        self._start(job, pcm=None, rate=0, text=text[:4000], new=bool(data.get("new")))
+        self._start(job, route=route, pcm=None, rate=0, text=text[:4000], new=bool(data.get("new")))
         return web.json_response({"job": job.id})
 
     def _job(self, request: web.Request) -> Job:
@@ -453,7 +497,7 @@ class Bridge:
         try:
             allow = await asyncio.wait_for(asyncio.shield(job.approval_answer), APPROVAL_TIMEOUT)
             self._audit(f"  ? {tool} -> {'allowed' if allow else 'denied'} on the device")
-        except asyncio.TimeoutError:
+        except TimeoutError:
             allow = False
             self._answer(job, False)
             self._audit(f"  ? {tool} -> no answer in {APPROVAL_TIMEOUT}s, denied")
@@ -583,7 +627,7 @@ async def _ping(ip: str) -> bool:
             *cmd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL, creationflags=flags
         )
         out, _ = await asyncio.wait_for(proc.communicate(), 5)
-    except (OSError, asyncio.TimeoutError):
+    except (TimeoutError, OSError):
         return False
     # Windows ping exits 0 even for "destination host unreachable": look for a real reply
     return b"TTL=" in out.upper()
@@ -661,6 +705,9 @@ def create_app(cfg: Config, agents, transcriber, desktop, chat=None) -> web.Appl
             web.get("/ui", bridge.dashboard),
             web.get("/api/activity", bridge.activity),
             web.get("/api/status", bridge.status),
+            web.get("/api/device/targets", bridge.device_targets),
+            web.post("/api/device/sample", bridge.speak),
+            web.post("/api/jobs/{id}/speech", bridge.speak),
             web.post("/api/voice", bridge.voice),
             web.post("/api/text", bridge.text),
             web.get("/api/jobs/{id}", bridge.job),

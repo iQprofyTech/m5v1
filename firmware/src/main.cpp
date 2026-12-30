@@ -24,7 +24,7 @@ static constexpr uint32_t kSampleRate = 16000;
 static constexpr size_t kChunk = 1600;  // 100 ms
 static constexpr uint32_t kMaxRecordMs = 30000;
 static constexpr uint32_t kMinRecordMs = 400;
-static int16_t recBuf[3][kChunk];  // two queued in the mic driver + one being sent
+static int16_t recBuf[3 * kChunk];  // two queued in the mic driver + one being sent
 
 static bool recording = false;
 static bool recPushToTalk = false;
@@ -35,11 +35,12 @@ static VoiceUpload upload;
 
 // --- app state --------------------------------------------------------------
 
-enum class Screen { Main, Wifi, WifiPass, Sessions, Windows, Commands, Help };
+enum class Screen { Main, Wifi, WifiPass, Sessions, Windows, Commands, Targets, Help };
 static Screen screen = Screen::Main;
 
 static String input;
 static String jobId;
+static bool nextNew = false;
 static bool jobTranscriptShown = false;
 static uint32_t jobLastPoll = 0;
 static int jobPollErrors = 0;
@@ -66,6 +67,7 @@ static String winTitle;  // PC window chosen for WINDOW mode
 
 static const char* modeName() {
   switch (gCfg.mode) {
+    case Mode::Model: return "M5";
     case Mode::Codex: return "CODEX";
     case Mode::Window: return "ОКНО";
     case Mode::Keys: return "КЛАВ";
@@ -76,6 +78,7 @@ static const char* modeName() {
 // Mode name in the bridge API. Voice in KEYS mode is dictation typed into the active window.
 static const char* modeApi() {
   switch (gCfg.mode) {
+    case Mode::Model: return "model";
     case Mode::Codex: return "codex";
     case Mode::Window: return "window";
     case Mode::Keys: return "type";
@@ -85,8 +88,9 @@ static const char* modeApi() {
 
 static const char* agentApi() { return gCfg.mode == Mode::Codex ? "codex" : "claude"; }
 
-static const char* modeHint() {
+static String modeHint() {
   switch (gCfg.mode) {
+    case Mode::Model: return "Канал: " + gCfg.targetLabel;
     case Mode::Codex: return "Режим: агент Codex";
     case Mode::Window: return "Режим: окно ПК (Fn+O - выбрать окно)";
     case Mode::Keys: return "Режим: клавиатура и мышь ПК, голос печатается на ПК (Fn+H)";
@@ -95,8 +99,25 @@ static const char* modeHint() {
 }
 
 static void drawStatus() {
-  String left = String(modeName()) + " ";
-  left += WiFi.isConnected() ? WiFi.SSID().substring(0, 10) : String("no wifi");
+  String left = modeName();
+  if (gCfg.mode == Mode::Model) {
+    // Keep the destination visible even while the input line is occupied.
+    String name = gCfg.targetLabel;
+    if (name.startsWith("M5: ")) name = "M5";
+    int slash = name.lastIndexOf('/');
+    if (slash >= 0) name = name.substring(slash + 1);
+    for (size_t i = 0; i < name.length(); ++i) {
+      if (static_cast<uint8_t>(name[i]) >= 128 || i >= 12) {
+        name.remove(i);
+        break;
+      }
+    }
+    if (!name.isEmpty()) left = name;
+  }
+  left += " ";
+  left += gCfg.voiceInput && gCfg.mode != Mode::Keys ? "MIC" : "TXT";
+  if (gCfg.speak && gCfg.mode != Mode::Keys) left += "+SPK";
+  if (!WiFi.isConnected()) left += " offline";
   left += " " + (gServer.valid ? gServer.label : String("--"));
   if (!jobId.isEmpty()) left += " *";
   String right = String(M5Cardputer.Power.getBatteryLevel()) + "%";
@@ -123,10 +144,14 @@ static void drawIdleInput() {
     uiDrawInput("> " + netStatus, TFT_DARKGREY);
   } else if (gCfg.mode == Mode::Keys) {
     uiDrawInput("> клавиши идут на ПК, G0 - диктовка", TFT_DARKGREY);
+  } else if (input.isEmpty() && gCfg.voiceInput) {
+    uiDrawInput("> Enter - запись/стоп, G0 - держи", TFT_DARKGREY);
+  } else if (input.isEmpty() && gCfg.mode == Mode::Model) {
+    uiDrawInput("> " + gCfg.targetLabel, TFT_CYAN);
   } else if (input.isEmpty() && gCfg.mode == Mode::Window) {
     uiDrawInput(winTitle.isEmpty() ? "> Fn+O - выбрать окно" : "> в окно: " + winTitle, TFT_DARKGREY);
   } else if (input.isEmpty()) {
-    uiDrawInput("> держи G0 и говори, или пиши", TFT_DARKGREY);
+    uiDrawInput("> текст / G0 голос / Fn+A каналы", TFT_DARKGREY);
   } else {
     uiDrawInput("> " + input + "_", TFT_WHITE);
   }
@@ -146,11 +171,11 @@ static void showHelp() {
     return;
   }
   uiDrawLines("Клавиши (любая - назад)", {
-      "Tab - CLAUDE/CODEX/ОКНО/КЛАВ",
-      "G0 / Fn+Space - голос, Enter - ок",
-      "Fn+O окно ПК, Fn+P команды ПК",
-      "Запрос агента: Enter/A/Esc",
-      "Fn+N/Fn+L сессии, Fn+; . скролл",
+      "Tab режим, Fn+A все каналы",
+      "Fn+I ввод, Fn+V голос, Fn+T тест",
+      "G0 / Fn+Space запись, Enter OK",
+      "Fn+O окно, Fn+P команды ПК",
+      "Fn+N/L сессии, Fn+; . скролл",
       "Fn+W Wi-Fi, Fn+R, Fn+` отмена",
   });
 }
@@ -229,6 +254,7 @@ static void startJob(const String& response) {
     uiLogAdd(TFT_RED, "Ошибка ответа моста");
     return;
   }
+  nextNew = false;
   jobId = doc["job"].as<String>();
   jobLastPoll = millis();
   jobPollErrors = 0;
@@ -247,6 +273,10 @@ static void sendText(const String& text) {
   JsonDocument doc;
   doc["text"] = text;
   doc["mode"] = modeApi();
+  if (gCfg.mode == Mode::Model) {
+    doc["target"] = gCfg.target;
+    doc["new"] = nextNew;
+  }
   String body, resp;
   serializeJson(doc, body);
   uiLogAdd(TFT_CYAN, "Вы: " + text);
@@ -254,9 +284,24 @@ static void sendText(const String& text) {
   int code = apiRequest("POST", "/api/text", body, resp);
   if (code == 200) {
     startJob(resp);
+  } else if (code == 409) {
+    input = text;
+    uiLogAdd(TFT_ORANGE, "Обновите канал через Fn+A");
   } else {
     uiLogAdd(TFT_RED, "Ошибка отправки: " + String(code));
   }
+}
+
+static void say(const String& path) {
+  uiDrawInput("Озвучка... клавиша - стоп", TFT_CYAN);
+  int code = playSpeech(path, recBuf, kChunk, []() -> bool {
+    M5Cardputer.update();
+    return M5Cardputer.BtnA.wasPressed() ||
+           (M5Cardputer.Keyboard.isChange() && M5Cardputer.Keyboard.isPressed());
+  });
+  Serial.printf("SPEECH %d\n", code);
+  if (code != 200 && code != 204) uiLogAdd(TFT_ORANGE, "Озвучка недоступна: " + String(code));
+  drawIdleInput();
 }
 
 static void pollJob() {
@@ -304,7 +349,8 @@ static void pollJob() {
   }
   if (state == "done") {
     uiLogAdd(TFT_WHITE, doc["reply"].as<String>());
-    beep(1047, 90);
+    if (gCfg.speak && gCfg.mode != Mode::Keys) say("/api/jobs/" + jobId + "/speech");
+    else beep(1047, 90);
   } else if (state == "error") {
     uiLogAdd(TFT_RED, "Ошибка: " + doc["error"].as<String>());
     beep(330, 250);
@@ -382,11 +428,19 @@ static void startRecording(bool pushToTalk) {
     return;
   }
   String query = String("?mode=") + modeApi();
+  if (gCfg.mode == Mode::Model) {
+    query += "&target=" + gCfg.target;
+    if (nextNew) query += "&new=1";
+  }
   if (!upload.begin(query, kSampleRate)) {
     uiLogAdd(TFT_RED, "Не удалось открыть соединение");
     return;
   }
-  micBegin();
+  if (!micBegin()) {
+    upload.abort();
+    uiLogAdd(TFT_RED, "Микрофон недоступен");
+    return;
+  }
   recording = true;
   recPushToTalk = pushToTalk;
   recCount = recSent = 0;
@@ -395,7 +449,7 @@ static void startRecording(bool pushToTalk) {
 }
 
 static void sendChunk(size_t index) {
-  const int16_t* data = recBuf[index % 3];
+  const int16_t* data = recBuf + (index % 3) * kChunk;
   if (!upload.write(reinterpret_cast<const uint8_t*>(data), kChunk * sizeof(int16_t))) return;
   recSent = index + 1;
   uiDrawLevel(chunkLevel(data), millis() - recStart);
@@ -404,7 +458,7 @@ static void sendChunk(size_t index) {
 static void pumpRecording() {
   // record() blocks until one of the driver's two slots frees up, so when it returns,
   // the chunk queued two calls ago is complete and can be uploaded.
-  if (M5Cardputer.Mic.record(recBuf[recCount % 3], kChunk, kSampleRate)) {
+  if (M5Cardputer.Mic.record(recBuf + (recCount % 3) * kChunk, kChunk, kSampleRate)) {
     ++recCount;
     if (recCount >= 3) sendChunk(recCount - 3);
   }
@@ -436,7 +490,8 @@ static void stopRecording() {
     jobTranscriptShown = false;
     startJob(resp);
   } else {
-    uiLogAdd(TFT_RED, "Ошибка загрузки голоса: " + String(code));
+    if (code == 409) uiLogAdd(TFT_ORANGE, "Обновите канал через Fn+A");
+    else uiLogAdd(TFT_RED, "Ошибка загрузки голоса: " + String(code));
     drawIdleInput();
   }
 }
@@ -645,8 +700,36 @@ static void handleKeysMode(const Keyboard_Class::KeysState& k) {
   }
 }
 
+static const char* channelsTitle = "Каналы: ; . выбор, Enter / Esc";
+
+static void openTargets() {
+  uiDrawInput("Запрашиваю каналы...", TFT_CYAN);
+  menuItems = {"Claude Code", "Окно ПК", "Codex", "Клавиатура ПК"};
+  menuIds.assign(menuItems.size(), String());
+  menuSel = gCfg.mode == Mode::Model ? 0 : static_cast<int>(gCfg.mode);
+  String response;
+  JsonDocument doc;
+  int code = gServer.valid ? apiRequest("GET", "/api/device/targets", "", response) : -1;
+  if (code == 200 && !deserializeJson(doc, response)) {
+    for (JsonObject item : doc["targets"].as<JsonArray>()) {
+      String id = item["id"] | "";
+      if (id.length() != 32) continue;
+      if (gCfg.mode == Mode::Model && id == gCfg.target) menuSel = menuItems.size();
+      menuItems.emplace_back(item["label"].as<String>());
+      menuIds.push_back(id);
+    }
+  }
+  screen = Screen::Targets;
+  uiDrawMenu(channelsTitle, menuItems, menuSel);
+  if (menuItems.size() == 4) uiDrawInput("Нет доп. каналов моста", TFT_ORANGE);
+  else uiDrawInput(menuItems[menuSel], TFT_CYAN);
+}
+
 static void cycleMode() {
-  gCfg.mode = static_cast<Mode>((static_cast<uint8_t>(gCfg.mode) + 1) % kModeCount);
+  if (!jobId.isEmpty()) return;
+  nextNew = false;
+  int count = gCfg.target.isEmpty() ? static_cast<int>(Mode::Model) : kModeCount;
+  gCfg.mode = static_cast<Mode>((static_cast<uint8_t>(gCfg.mode) + 1) % count);
   cfgSave();
   uiLogAdd(TFT_YELLOW, modeHint());
   drawStatus();
@@ -693,7 +776,27 @@ static void handleMenuKeys(const Keyboard_Class::KeysState& k) {
   if (screen == Screen::Windows) title = "Окно ПК: Enter / Esc";
   if (screen == Screen::Commands) title = "Команды ПК: Enter / Esc";
 
+  if (screen == Screen::Targets) {
+    title = channelsTitle;
+    uiDrawInput(menuItems[menuSel], TFT_CYAN);
+  }
   if (k.enter && count > 0) {
+    if (screen == Screen::Targets) {
+      nextNew = false;
+      if (menuIds[menuSel].isEmpty()) {
+        gCfg.mode = static_cast<Mode>(menuSel);
+      } else {
+        gCfg.mode = Mode::Model;
+        gCfg.target = menuIds[menuSel];
+        gCfg.targetLabel = menuItems[menuSel];
+      }
+      cfgSave();
+      menuItems.clear();
+      menuIds.clear();
+      backToMain();
+      uiLogAdd(TFT_YELLOW, modeHint());
+      return;
+    }
     if (screen == Screen::Sessions) {
       selectSession(menuIds[menuSel]);
       return;
@@ -753,6 +856,28 @@ static void handleMainKeys(const Keyboard_Class::KeysState& k) {
     cycleMode();
     return;
   }
+  if (recording && k.fn && !k.space) return;
+  if (k.fn && !recording && jobId.isEmpty()) {
+    if (hasChar(k, 'a')) return openTargets();
+    if (hasChar(k, 't')) return say("/api/device/sample");
+    if (hasChar(k, 'i') || hasChar(k, 'v')) {
+      if (keys) {
+        uiLogAdd(TFT_YELLOW, "КЛАВ: G0 - диктовка, Tab - выход");
+        return;
+      }
+      if (hasChar(k, 'i')) {
+        gCfg.voiceInput = !gCfg.voiceInput;
+        uiLogAdd(TFT_CYAN, gCfg.voiceInput ? "Enter - начать/закончить запись" : "Ввод текстом, G0 - голос");
+      } else {
+        gCfg.speak = !gCfg.speak;
+        uiLogAdd(TFT_CYAN, gCfg.speak ? "Ответ: текст и голос" : "Ответ: текст");
+      }
+      cfgSave();
+      drawStatus();
+      drawIdleInput();
+      return;
+    }
+  }
   if (k.fn && keys) {  // arrows and Esc go to the PC
     if (hasChar(k, ';')) return sendKey("up", k.ctrl, k.alt, k.shift);
     if (hasChar(k, '.')) return sendKey("down", k.ctrl, k.alt, k.shift);
@@ -779,9 +904,19 @@ static void handleMainKeys(const Keyboard_Class::KeysState& k) {
         cancelJob();
       }
     } else if (hasChar(k, 'n')) {
-      selectSession("");
+      if (!jobId.isEmpty()) return;
+      if (gCfg.mode == Mode::Model) {
+        if (gCfg.targetLabel.startsWith("M5: ") || gCfg.targetLabel.startsWith("Orca ")) {
+          uiLogAdd(TFT_YELLOW, "Новый чат выберите на ПК");
+          return;
+        }
+        nextNew = !nextNew;
+        uiLogAdd(TFT_YELLOW, nextNew ? "Следующая команда: новый чат" : "Продолжить чат");
+      } else selectSession("");
     } else if (hasChar(k, 'l')) {
-      openSessionsMenu();
+      if (!jobId.isEmpty()) return;
+      if (gCfg.mode == Mode::Model) openTargets();
+      else openSessionsMenu();
     } else if (hasChar(k, 'w')) {
       openWifiMenu();
     } else if (hasChar(k, 'r')) {
@@ -822,6 +957,7 @@ static void handleMainKeys(const Keyboard_Class::KeysState& k) {
     }
   }
   if (k.enter) {
+    if (input.isEmpty() && gCfg.voiceInput && jobId.isEmpty()) return startRecording(false);
     String text = input;
     text.trim();
     input = "";
@@ -854,6 +990,7 @@ static void handleKeyboard() {
     case Screen::Wifi:
     case Screen::Sessions:
     case Screen::Windows:
+    case Screen::Targets:
     case Screen::Commands:
       handleMenuKeys(k);
       break;
@@ -921,6 +1058,8 @@ static void handleSerialLine(const String& line) {
   } else if (line == "WIFI") {  // reconnect now; progress is printed as "WIFI ..." lines
     reconnectPending = true;
     Serial.println("WIFI reconnect queued");
+  } else if (line == "SOUND" && !recording && jobId.isEmpty() && screen == Screen::Main) {
+    say("/api/device/sample");
   } else if (line == "PING") {
     Serial.println("PONG m5v1 " M5V1_VERSION);
   } else if (line == "INFO") {
@@ -960,8 +1099,9 @@ void setup() {
 
   cfgLoad();
   uiInit();
-  uiLogAdd(TFT_YELLOW, "m5v1 " M5V1_VERSION " - Claude remote");
-  uiLogAdd(TFT_DARKGREY, "Fn+H - справка");
+  uiLogAdd(TFT_YELLOW, "m5v1 " M5V1_VERSION " - M5 Bridge");
+  uiLogAdd(TFT_DARKGREY, "Fn+A каналы, Fn+H справка");
+  uiLogAdd(TFT_CYAN, modeHint());
   drawStatus();
   connectAll();
 }

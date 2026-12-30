@@ -329,3 +329,86 @@ def test_pdf_docx():
             "word/document.xml", "<document><p><t>Привет</t></p></document>"
         )
     assert extract("report.docx", doc.getvalue())["text"] == "Привет"
+
+
+async def test_device_channels_and_voice(setup, monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from m5bridge import providers, speech
+
+    client, url, calls = setup
+    bridge = client.app[BRIDGE_KEY]
+    bridge.transcriber = AsyncMock()
+    bridge.transcriber.transcribe.return_value = "три"
+    monkeypatch.setattr(speech, "synthesize", AsyncMock(return_value=b"\x01\x00" * 24))
+
+    async def discover(pid, p, cfg):
+        return ["test", "other"] if pid == "lm" else []
+
+    monkeypatch.setattr(providers, "discover", discover)
+    endpoint = "/api/device/targets"
+    assert (await client.get(endpoint)).status == 401
+    assert (await client.post("/api/device/sample")).status == 401
+    r = await client.get(endpoint, headers=AUTH)
+    assert url not in await r.text() and "private-secret" not in await r.text()
+    ids = {m["label"]: m["id"] for m in (await r.json())["targets"]}
+    route = ids["LM test"]
+    data = {"mode": "model", "text": "один", "target": route}
+    assert (
+        await client.post("/api/text", headers=AUTH, json=dict(data, target="stale"))
+    ).status == 409
+
+    async def wait(job, state="done"):
+        for _ in range(200):
+            if job.state in (state, "error"):
+                break
+            await asyncio.sleep(0.01)
+        assert job.state == state, job.error
+
+    async def send_to(**changes):
+        r = await client.post("/api/text", headers=AUTH, json=dict(data, **changes))
+        j = bridge.jobs[(await r.json())["job"]]
+        await wait(j)
+        return j
+
+    first = await send_to()
+    assert first.reply == "from test" and first.mode == "lm"
+    other = await send_to(target=ids["LM other"])
+    assert other.reply == "from other" and first.session != other.session
+    assert (await send_to(text="два")).session == first.session
+    assert len(calls[-1]["messages"]) > len(calls[0]["messages"])
+    assert (await send_to(new=True)).session != first.session
+    r = await client.post(
+        "/api/voice?mode=model&target=" + route, headers=AUTH, data=bytes(32000)
+    )
+    job = bridge.jobs[(await r.json())["job"]]
+    await wait(job, "confirm")
+    path = "/api/jobs/" + job.id
+    assert (await client.post(path + "/speech", headers=AUTH)).status == 409
+    assert len(calls) == 4
+    assert (await client.post(path + "/confirm", headers=AUTH)).status == 200
+    await wait(job)
+    r = await client.post(path + "/speech", headers=AUTH)
+    assert r.status == 200 and r.headers["X-Sample-Rate"] == "24000"
+    assert len(await r.read()) == 48
+    speech.synthesize.assert_awaited_once_with("from test")
+
+
+async def test_voice_privacy(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from m5bridge import speech
+
+    monkeypatch.setenv("M5_TTS", "off")
+    with pytest.raises(ValueError):
+        await speech.synthesize("hello")
+    monkeypatch.setenv("M5_TTS", "openai")
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    with pytest.raises(ValueError, match="OPENAI_API_KEY"):
+        await speech.synthesize("hello")
+    monkeypatch.setenv("M5_TTS", "windows")
+    monkeypatch.setattr(speech, "windows", AsyncMock(return_value=bytes(80)))
+    await speech.synthesize(
+        "hello https://example.org/secret " + chr(96) * 3 + "code" + chr(96) * 3
+    )
+    speech.windows.assert_awaited_once_with("hello …")

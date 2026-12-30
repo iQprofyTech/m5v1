@@ -32,6 +32,9 @@ int resolveServer(String& status);
 int apiRequest(const char* method, const String& path, const String& body, String& response,
                uint32_t timeoutMs = 8000);
 
+// Play signed mono PCM in bounded chunks. The caller owns all three buffers.
+int playSpeech(const String& path, int16_t* buffers, size_t samples, bool (*cancel)());
+
 // Streams raw PCM to /api/voice with chunked transfer encoding while recording.
 class VoiceUpload {
  public:

@@ -1,4 +1,5 @@
 #include "net.h"
+#include <M5Cardputer.h>
 
 #include <HTTPClient.h>
 #include <WiFi.h>
@@ -263,6 +264,58 @@ int apiRequest(const char* method, const String& path, const String& body, Strin
   int code = http.sendRequest(method, body);
   response = code > 0 ? http.getString() : String();
   http.end();
+  return code;
+}
+
+int playSpeech(const String& path, int16_t* buffers, size_t samples, bool (*cancel)()) {
+  if (!gServer.valid || !WiFi.isConnected()) return -10;
+  auto client = makeClient(gServer);
+  HTTPClient http;
+  http.setConnectTimeout(5000);
+  http.setTimeout(28000);
+  if (!http.begin(*client, gServer.url() + path)) return -11;
+  http.addHeader("Authorization", "Bearer " + gCfg.token);
+  int code = http.sendRequest("POST");
+  int remaining = http.getSize();
+  if (code != 200 || remaining <= 0 || remaining % 2 || remaining > 180 * 48000) {
+    http.end();
+    return code == 200 ? -12 : code;
+  }
+  auto& speaker = M5Cardputer.Speaker;
+  M5Cardputer.Mic.end();
+  if (!speaker.begin()) {
+    http.end();
+    return -13;
+  }
+  speaker.setVolume(135);
+  auto& stream = http.getStream();
+  uint32_t last = millis();
+  size_t index = 0;
+  // Speaker keeps two buffers queued. Reuse the microphone's third buffer for the next read.
+  while (remaining > 0) {
+    auto* pcm = buffers + (index++ % 3) * samples;
+    int want = std::min<int>(remaining, samples * 2);
+    int got = 0;
+    while (got < want) {
+      if (cancel()) { code = 204; break; }
+      if (millis() - last > 5000) { code = -14; break; }
+      int avail = stream.available();
+      if (!avail) { delay(1); continue; }
+      int n = stream.read(reinterpret_cast<uint8_t*>(pcm) + got, std::min(avail, want - got));
+      if (n > 0) { got += n; last = millis(); }
+    }
+    if (code != 200) break;
+    if (!speaker.playRaw(pcm, got / 2, 24000, false, 1, 0)) { code = -15; break; }
+    remaining -= got;
+  }
+  http.end();
+  while (code == 200 && speaker.isPlaying() && millis() - last < 1000) {
+    if (cancel()) code = 204;
+    delay(2);
+  }
+  if (code != 200) speaker.stop();
+  else delay(35);
+  speaker.end();
   return code;
 }
 

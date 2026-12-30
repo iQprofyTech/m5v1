@@ -12,8 +12,8 @@ struct WifiCred {
 
 // What text and voice are sent to. Values are stored in NVS (0 and 1 keep their old meaning:
 // Claude agent and a PC window).
-enum class Mode : uint8_t { Claude = 0, Window = 1, Codex = 2, Keys = 3 };
-static constexpr uint8_t kModeCount = 4;
+enum class Mode : uint8_t { Claude = 0, Window = 1, Codex = 2, Keys = 3, Model = 4 };
+static constexpr uint8_t kModeCount = 5;
 
 struct AppConfig {
   std::vector<WifiCred> wifi;  // known networks, tried strongest-first
@@ -21,6 +21,10 @@ struct AppConfig {
   String lanUrl;               // optional fixed LAN URL; empty = UDP discovery
   String remoteUrl;            // optional URL reachable from any network (tunnel)
   Mode mode = Mode::Claude;
+  String target;
+  String targetLabel;
+  bool voiceInput = false;
+  bool speak = false;
 };
 
 extern AppConfig gCfg;

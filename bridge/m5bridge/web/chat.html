@@ -1269,7 +1269,7 @@
         $('pin').classList.toggle('chosen', !!pin && pin.id === id);
         $('pin').title = pin?.id === id ? 'Отвязать от Cardputer' : 'Связать с Cardputer';
         $('device').textContent = pin
-          ? 'Чат «' + pin.title + '». В CODEX наберите «m5 вопрос». Остальные сообщения идут в Codex.'
+          ? 'Чат «' + pin.title + '». На пульте нажмите Fn+A и выберите M5. В режиме CODEX можно написать «m5 вопрос».'
           : 'После первого сообщения нажмите M5, чтобы связать этот чат с пультом.';
       }
       $('search').oninput = sessions;
